@@ -3,72 +3,117 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LUUMIYA | Cosmetics, Garments & Footwear by Vaani Trading</title>
-<meta name="description" content="Shop LUUMIYA cosmetics, garments and footwear with transparent GST-inclusive pricing, easy returns and order tracking.">
-<link rel="canonical" href="https://luumiya.com/">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><text y='9' font-size='9'>L</text></svg>">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/theme.css">
+<meta name="robots" content="noindex,nofollow">
+<title>LUUMIYA Seller Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles/theme.css">
+<style>
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{padding:8px 16px;border-radius:999px;border:1px solid var(--border);background:#fff;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--plum);color:#fff}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
+th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.mini{width:48px;height:48px;object-fit:cover;border-radius:8px}
+.danger{background:#B91C1C;border-color:#B91C1C;color:#fff}
+.ti{display:inline-block;width:110px;margin:4px;text-align:center;font-size:12px}
+.ti img{width:100px;height:100px;object-fit:cover;border-radius:10px}
+.wide{grid-column:1/-1}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.fgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.fgrid textarea{font:inherit;padding:10px;border:1px solid var(--border);border-radius:10px;min-height:70px}
+.box{background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:18px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar input,.bar select{width:auto}
+.adm{padding:24px 5vw}
+td small{color:var(--muted)}
+td input{width:150px;margin-bottom:4px}
+@media(max-width:800px){.fgrid{grid-template-columns:1fr}table{font-size:12px}}
+</style>
 </head>
 <body>
-<header class="topbar">
-  <a href="#" class="logo" aria-label="LUUMIYA home">
-    <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#3B1D2A"/><path d="M15 13v22h18" stroke="#C58B4B" stroke-width="3" fill="none"/><circle cx="33" cy="15" r="3" fill="#C58B4B"/></svg>
-    <span>LUUMIYA</span>
-  </a>
-  <input id="search" type="search" placeholder="Search title, category or SKU" aria-label="Search products">
-  <nav id="cats" aria-label="Categories"></nav>
-  <a href="#track" class="btn ghost">Track Order</a>
-  <button id="cartBtn" class="btn ghost" type="button">Cart <span id="cartCount">0</span></button>
-</header>
+<main class="adm">
+  <section id="login" class="box" style="max-width:380px;margin:60px auto">
+    <h2>Admin login</h2>
+    <form id="loginForm" style="display:flex;flex-direction:column;gap:10px">
+      <input name="u" placeholder="Username" required autocomplete="username">
+      <input name="p" type="password" placeholder="Password" required autocomplete="current-password">
+      <button class="btn gold" type="submit">Login</button>
+      <p class="note">Demo credentials are set in admin.js. Replace them before production.</p>
+    </form>
+  </section>
 
-<main>
-  <section class="hero">
-    <p class="eyebrow">Vaani Trading presents</p>
-    <h1>Everyday luxury, honestly priced.</h1>
-    <p>Skincare, garments and footwear with transparent GST-inclusive pricing, a clear return window and order tracking.</p>
-    <div class="cta">
-      <a class="btn gold" href="#shop">Shop Collection</a>
-      <a class="btn ghost" href="#shop" data-filter="Cosmetics">Explore Combos</a>
+  <section id="app" hidden>
+    <div class="bar" style="justify-content:space-between;margin-bottom:16px">
+      <h2>LUUMIYA Seller Admin</h2>
+      <div><a href="../index.html">View store</a> · <button id="logout" class="btn ghost" type="button">Logout</button></div>
+    </div>
+    <div class="tabs">
+      <button data-tab="products" class="on" type="button">Products</button>
+      <button data-tab="orders" type="button">Orders &amp; Labels</button>
+      <button data-tab="gst" type="button">GST Excel</button>
+    </div>
+
+    <div id="tab-products" class="tab">
+      <form id="pForm" class="box">
+        <h3 id="pFormTitle">Add product</h3>
+        <div class="fgrid">
+          <label>Title<input name="title" required></label>
+          <label>Category<select name="category"><option>Cosmetics</option><option>Garments</option><option>Footwear</option></select></label>
+          <label>SKU<input name="sku" required></label>
+          <label>HSN code<input name="hsn" required></label>
+          <label>GST rate (%)<select name="gst"><option>0</option><option>5</option><option>12</option><option selected>18</option><option>28</option></select></label>
+          <label>Stock qty<input name="stock" type="number" min="0" value="0" required></label>
+          <label>MRP (₹)<input name="mrp" type="number" min="1" step="0.01" required></label>
+          <label>Selling price (₹, GST incl.)<input name="price" type="number" min="1" step="0.01" required></label>
+          <label>Shipping charge (₹, 0 = free)<input name="shipping" type="number" min="0" step="0.01" value="0"></label>
+          <label>Weight / Volume / Size<input name="weight" placeholder="e.g. 150g, 30ml, S-XL"></label>
+          <label>Dimensions<input name="dimensions" placeholder="e.g. 30x20x10 cm"></label>
+          <label class="wide">Short description<textarea name="desc"></textarea></label>
+          <label class="wide">Detailed description<textarea name="details"></textarea></label>
+          <label class="wide">Variants / specs (one per line: Sizes, Colors, Fabric, Shelf life…)<textarea name="variants"></textarea></label>
+          <label class="wide">Images (max 4, auto-compressed)<input name="images" type="file" accept="image/*" multiple></label>
+          <div id="imgList" class="wide"></div>
+        </div>
+        <div class="bar" style="margin-top:12px">
+          <button id="pSubmit" class="btn gold" type="submit">Save product</button>
+          <button id="pReset" class="btn ghost" type="button">Clear form</button>
+        </div>
+      </form>
+      <div style="overflow:auto">
+        <table id="pTable"><thead><tr><th>Image</th><th>Product</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div id="tab-orders" class="tab" hidden>
+      <div class="bar" style="margin-bottom:12px"><label>Filter by status&nbsp;<select id="oFilter"></select></label></div>
+      <div style="overflow:auto">
+        <table id="oTable"><thead><tr><th>Order</th><th>Customer</th><th>Total / Payment</th><th>Status</th><th>Courier / AWB</th><th>Actions</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div id="tab-gst" class="tab" hidden>
+      <div class="box">
+        <h3>GST report (Excel .xlsx)</h3>
+        <div class="bar">
+          <label><input type="radio" name="gm" value="month" checked> Monthly</label>
+          <input type="month" id="gMonth">
+          <label><input type="radio" name="gm" value="range"> Custom range</label>
+          <input type="date" id="gFrom"> to <input type="date" id="gTo">
+        </div>
+        <div class="bar" style="margin-top:12px">
+          <label><input type="checkbox" id="gReturns" checked> Include sales returns</label>
+          <button id="gstExport" class="btn gold" type="button">Download .xlsx</button>
+        </div>
+        <p class="note" id="gstPreview"></p>
+        <p class="note">Shipping GST is calculated at 18% as an assumption. Confirm with your CA.</p>
+      </div>
     </div>
   </section>
-
-  <section id="categories" class="cat-grid" aria-label="Shop by category"></section>
-
-  <section id="shop">
-    <h2 id="shopTitle">All Products</h2>
-    <div id="grid" class="grid"></div>
-  </section>
-
-  <section id="track" class="panel">
-    <h2>Track your order</h2>
-    <form id="trackForm" class="row">
-      <input name="q" placeholder="Order ID (e.g. LM1001) or 10-digit mobile" required>
-      <button class="btn" type="submit">Track</button>
-    </form>
-    <div id="trackResult"></div>
-  </section>
-
-  <section class="trust" aria-label="Why LUUMIYA">
-    <div>Transparent Pricing</div><div>Easy Return Window</div><div>Order Tracking</div><div>Clear Policies</div>
-  </section>
-
-  <div class="ad-slot" id="ad-slot-placeholder" aria-hidden="true"></div>
 </main>
 
-<footer>
-  <a href="pages/privacy-policy.html">Privacy Policy</a> · <a href="pages/terms.html">Terms</a> ·
-  <a href="pages/shipping-policy.html">Shipping</a> · <a href="pages/refund-policy.html">Refund &amp; Returns</a> ·
-  <a href="pages/contact.html">Contact Us</a>
-  <p>© Vaani Trading. LUUMIYA is a brand of Vaani Trading.</p>
-</footer>
-
-<div id="modal" class="modal" hidden></div>
-<div id="toast" role="status" aria-live="polite"></div>
-
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<script src="js/seed-products.js"></script>
-<script src="js/store.js"></script>
-<script src="js/app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../js/seed-products.js"></script>
+<script src="../js/store.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>

@@ -33,3 +33,9 @@ Open index.html in a browser, or run `python -m http.server 8000` in this folder
 
 ## AdSense
 Ads are kept away from Buy, Pay and Add to Cart controls and out of navigation. Add the approved ad unit inside #ad-slot-placeholder after approval and update ads.txt.
+
+## Phase 2 additions
+- admin/: seller login, product manager (add, edit, delete, up to 4 auto-compressed images with reorder), order status with courier and AWB, printable shipping labels, GST .xlsx export (monthly or custom range, sales returns, summary sheet).
+- worker/: Cloudflare Worker for Razorpay /create-order and /verify. Deploy with `wrangler secret put RAZORPAY_KEY_SECRET`.
+- pages/: privacy policy, terms, shipping, refund/return, contact. Fill the [bracketed] fields before going live.
+- Change DEMO credentials in admin/admin.js before going live. Admin login is client-side only and is not real security. Move admin to a backend with authentication for production.
