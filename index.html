@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LUUMIYA | Cosmetics, Garments & Footwear by Vaani Trading</title>
+<meta name="description" content="Shop LUUMIYA cosmetics, garments and footwear with transparent GST-inclusive pricing, easy returns and order tracking.">
+<link rel="canonical" href="https://luumiya.com/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><text y='9' font-size='9'>L</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/theme.css">
+</head>
+<body>
+<header class="topbar">
+  <a href="#" class="logo" aria-label="LUUMIYA home">
+    <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#3B1D2A"/><path d="M15 13v22h18" stroke="#C58B4B" stroke-width="3" fill="none"/><circle cx="33" cy="15" r="3" fill="#C58B4B"/></svg>
+    <span>LUUMIYA</span>
+  </a>
+  <input id="search" type="search" placeholder="Search title, category or SKU" aria-label="Search products">
+  <nav id="cats" aria-label="Categories"></nav>
+  <a href="#track" class="btn ghost">Track Order</a>
+  <button id="cartBtn" class="btn ghost" type="button">Cart <span id="cartCount">0</span></button>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">Vaani Trading presents</p>
+    <h1>Everyday luxury, honestly priced.</h1>
+    <p>Skincare, garments and footwear with transparent GST-inclusive pricing, a clear return window and order tracking.</p>
+    <div class="cta">
+      <a class="btn gold" href="#shop">Shop Collection</a>
+      <a class="btn ghost" href="#shop" data-filter="Cosmetics">Explore Combos</a>
+    </div>
+  </section>
+
+  <section id="categories" class="cat-grid" aria-label="Shop by category"></section>
+
+  <section id="shop">
+    <h2 id="shopTitle">All Products</h2>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section id="track" class="panel">
+    <h2>Track your order</h2>
+    <form id="trackForm" class="row">
+      <input name="q" placeholder="Order ID (e.g. LM1001) or 10-digit mobile" required>
+      <button class="btn" type="submit">Track</button>
+    </form>
+    <div id="trackResult"></div>
+  </section>
+
+  <section class="trust" aria-label="Why LUUMIYA">
+    <div>Transparent Pricing</div><div>Easy Return Window</div><div>Order Tracking</div><div>Clear Policies</div>
+  </section>
+
+  <div class="ad-slot" id="ad-slot-placeholder" aria-hidden="true"></div>
+</main>
+
+<footer>
+  <a href="pages/privacy-policy.html">Privacy Policy</a> · <a href="pages/terms.html">Terms</a> ·
+  <a href="pages/shipping-policy.html">Shipping</a> · <a href="pages/refund-policy.html">Refund &amp; Returns</a> ·
+  <a href="pages/contact.html">Contact Us</a>
+  <p>© Vaani Trading. LUUMIYA is a brand of Vaani Trading.</p>
+</footer>
+
+<div id="modal" class="modal" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="js/seed-products.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
