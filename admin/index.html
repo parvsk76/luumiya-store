@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LUUMIYA Seller Admin Panel | Vaani Trading</title>
+<meta name="robots" content="noindex,nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles/theme.css">
+</head>
+<body>
+<header class="topbar">
+  <a href="../index.html" class="logo">
+    <svg viewBox="0 0 48 48" width="32" height="32"><circle cx="24" cy="24" r="22" fill="#3B1D2A"/><path d="M15 13v22h18" stroke="#C58B4B" stroke-width="3" fill="none"/><circle cx="33" cy="15" r="3" fill="#C58B4B"/></svg>
+    <span>LUUMIYA ADMIN</span>
+  </a>
+  <div class="row">
+    <a href="../index.html" class="btn ghost sm">View Live Store</a>
+    <button id="logoutBtn" class="btn danger sm" type="button" hidden>Logout</button>
+  </div>
+</header>
+
+<main id="loginGate" style="max-width:420px;margin:48px auto;padding:0 16px">
+  <div class="panel" style="margin:0">
+    <h2>Admin Login</h2>
+    <p class="note">Default demo login: <b>admin</b> / <b>luumiya2026</b> (Change inside <code>admin/admin.js</code> before production).</p>
+    <form id="loginForm" class="form" style="grid-template-columns:1fr">
+      <label>Username<input name="user" value="admin" required></label>
+      <label>Password<input name="pass" type="password" value="luumiya2026" required></label>
+      <button class="btn gold" type="submit">Login to Dashboard</button>
+    </form>
+  </div>
+</main>
+
+<main id="adminApp" hidden style="padding:24px 5vw">
+  <div class="stat-grid" id="statsBar"></div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="products">Catalog &amp; Products</button>
+    <button class="tab-btn" data-tab="orders">Orders &amp; Shipping Labels</button>
+    <button class="tab-btn" data-tab="gst">GST Excel Report (.xlsx)</button>
+  </div>
+
+  <!-- TAB 1: PRODUCTS -->
+  <section id="tab-products" style="padding:0">
+    <div class="row" style="justify-content:space-between;margin-bottom:14px">
+      <h2 style="margin:0">Product Listings (4-Image Support)</h2>
+      <div class="row">
+        <button class="btn gold" id="newProdBtn" type="button">+ Add New Product</button>
+        <button class="btn ghost sm" id="resetDemoBtn" type="button">Reset Demo Data</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Image</th><th>Title &amp; SKU</th><th>Category</th><th>HSN / GST</th><th>MRP / Price</th><th>Shipping</th><th>Stock</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="prodTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 2: ORDERS & LABELS -->
+  <section id="tab-orders" hidden style="padding:0">
+    <div class="row" style="justify-content:space-between;margin-bottom:14px">
+      <h2 style="margin:0">Orders, Tracking &amp; Shipping Labels</h2>
+      <select id="orderStatusFilter" style="max-width:220px">
+        <option value="ALL">All Orders</option>
+        <option value="Order Placed">Order Placed</option>
+        <option value="Packed">Packed</option>
+        <option value="Shipped">Shipped</option>
+        <option value="Delivered">Delivered</option>
+        <option value="Returned">Returned</option>
+        <option value="Cancelled">Cancelled</option>
+      </select>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Order ID &amp; Date</th><th>Customer &amp; Address</th><th>Items</th><th>Amount &amp; Mode</th><th>Status &amp; Tracking</th><th>Label / Actions</th></tr>
+        </thead>
+        <tbody id="orderTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: GST EXCEL EXPORT -->
+  <section id="tab-gst" hidden style="padding:0">
+    <div class="panel" style="margin:0">
+      <h2>GST Sales, Shipping &amp; Sales Return Report (.xlsx)</h2>
+      <p class="note">Seller State: <b id="sellerStateLbl"></b> (Same-state orders split into CGST + SGST; other states calculate IGST. Returned orders appear as negative Credit Note entries).</p>
+      <div class="form" style="margin-top:14px">
+        <label>Filter by Month (optional)<input type="month" id="gstMonth"></label>
+        <label>Include Transactions
+          <select id="gstType">
+            <option value="ALL">All Sales + Sales Returns</option>
+            <option value="SALES">Only Sales (Exclude Cancelled)</option>
+            <option value="RETURNS">Only Sales Returns</option>
+          </select>
+        </label>
+        <label>Custom From Date<input type="date" id="gstFrom"></label>
+        <label>Custom To Date<input type="date" id="gstTo"></label>
+        <button class="btn gold" id="exportGstBtn" type="button">Download GST Report (.xlsx)</button>
+      </div>
+      <div id="gstPreview" style="margin-top:18px"></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="../js/seed-products.js"></script>
+<script src="../js/store.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
