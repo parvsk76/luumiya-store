@@ -1,132 +1,334 @@
-/* LUUMIYA store: browser-side state in localStorage. */
-window.CONFIG = {
-  RAZORPAY_KEY_ID: 'rzp_test_U2VvaMe5UAuPsJ', // Razorpay Test Key ID (never put key_secret here)
-  WORKER_URL: '',                            // Optional Cloudflare Worker URL for /create-order and /verify
-  SELLER_NAME: 'Vaani Trading (LUUMIYA)',
-  SELLER_STATE: 'West Bengal',               // Same state = CGST+SGST, otherwise IGST
-  SELLER_ADDRESS: 'Kolkata, West Bengal, India',
-  SELLER_GSTIN: '19XXXXX0000X1Z5'            // Update with your actual GSTIN before live printing
-};
-
+/* LUUMIYA data layer.
+   Mode 'local'    : sab kuch browser localStorage me (Demo). Customer ke orders admin ko nahi dikhenge jab tak alag browser ho.
+   Mode 'firebase' : Firestore + Firebase Auth (CONFIG.FIREBASE set hone par). Real store ke liye yahi use karein. */
 const Store = (() => {
-  const KEY = 'luumiya_v1';
+  const MODE = (CONFIG.FIREBASE && CONFIG.FIREBASE.projectId) ? 'firebase' : 'local';
+  const LKEY = 'luumiya_v2', CKEY = 'luumiya_cart_v2', AKEY = 'luumiya_admin_hash', SKEY = 'luumiya_admin_session';
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  const round2 = (n) => Math.round(n * 100) / 100;
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const cache = { products: [], settings: clone(DEFAULT_SETTINGS) };
+  let ldb = null, fb = null, ready = null;
 
-  function load() {
+  /* ---------- helpers ---------- */
+  async function sha256(s) {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (raw && Array.isArray(raw.products)) return raw;
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+      return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+    } catch (_) { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return 'x' + h; }
+  }
+  const loadScript = (src) => new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
+  function localLoad() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LKEY) || 'null');
+      if (raw && Array.isArray(raw.products)) { raw.orders ||= []; raw.messages ||= []; raw.settings ||= {}; return raw; }
     } catch (_) {}
-    return { products: clone(SEED_PRODUCTS), cart: {}, orders: [], seq: 1001 };
+    return { products: clone(SEED_PRODUCTS), orders: [], messages: [], settings: {} };
+  }
+  function localSave() {
+    try { localStorage.setItem(LKEY, JSON.stringify(ldb)); }
+    catch (e) { throw new Error('Browser storage full. Remove some product photos or export a backup.'); }
+  }
+  const clean = (o) => JSON.parse(JSON.stringify(o));
+  const newOrderId = () => {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    return 'LM' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + (1000 + Math.floor(Math.random() * 9000));
+  };
+
+  /* ---------- init ---------- */
+  function init() {
+    if (ready) return ready;
+    ready = (async () => {
+      if (MODE === 'local') {
+        ldb = localLoad();
+        cache.products = ldb.products;
+        cache.settings = { ...clone(DEFAULT_SETTINGS), ...ldb.settings };
+        return;
+      }
+      const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
+      await loadScript(base + 'firebase-app-compat.js');
+      await Promise.all([loadScript(base + 'firebase-firestore-compat.js'), loadScript(base + 'firebase-auth-compat.js')]);
+      firebase.initializeApp(CONFIG.FIREBASE);
+      fb = { db: firebase.firestore(), auth: firebase.auth(), user: null };
+      fb.user = await new Promise((res) => { const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); }); });
+      fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
+      try {
+        const [ps, ss] = await Promise.all([
+          fb.db.collection('products').where('active', '==', true).get(),
+          fb.db.collection('settings').doc('main').get()
+        ]);
+        cache.products = ps.docs.map((d) => d.data());
+        if (ss.exists) cache.settings = { ...clone(DEFAULT_SETTINGS), ...ss.data() };
+      } catch (e) { console.error('Firestore read failed', e); }
+    })();
+    return ready;
   }
 
-  let db = load();
-  const save = () => localStorage.setItem(KEY, JSON.stringify(db));
-  const product = (id) => db.products.find((p) => p.id === id);
+  /* ---------- catalogue ---------- */
+  const products = () => cache.products.filter((p) => p.active !== false);
+  const product = (id) => products().find((p) => p.id === id);
+  const settings = () => cache.settings;
+  const categories = () => ['Cosmetics', 'Garments', 'Footwear'];
 
-  const cartLines = () => Object.entries(db.cart)
-    .map(([id, qty]) => ({ product: product(id), qty }))
-    .filter((l) => l.product);
-
-  const totals = () => {
-    let subtotal = 0, shipping = 0;
-    cartLines().forEach(({ product: p, qty }) => {
-      subtotal += Number(p.price) * qty;
-      shipping += Number(p.shipping || 0);
-    });
-    return { subtotal: round2(subtotal), shipping: round2(shipping), total: round2(subtotal + shipping) };
+  /* ---------- cart (always local) ---------- */
+  const readCart = () => { try { return JSON.parse(localStorage.getItem(CKEY) || '[]'); } catch (_) { return []; } };
+  const writeCart = (c) => { try { localStorage.setItem(CKEY, JSON.stringify(c)); } catch (_) {} window.dispatchEvent(new Event('cart:change')); };
+  const lineKey = (id, size, color) => [id, size || '', color || ''].join('|');
+  const cart = {
+    add(id, qty = 1, size = '', color = '') {
+      const p = product(id); if (!p) return { ok: false, msg: 'This product is no longer available.' };
+      const c = readCart(), k = lineKey(id, size, color), l = c.find((x) => x.key === k);
+      const want = (l ? l.qty : 0) + qty;
+      if (want > p.stock) return { ok: false, msg: p.stock > 0 ? 'Only ' + p.stock + ' left in stock.' : 'Out of stock.' };
+      if (l) l.qty = want; else c.push({ key: k, id, size, color, qty });
+      writeCart(c); return { ok: true };
+    },
+    setQty(key, qty) {
+      const c = readCart(), l = c.find((x) => x.key === key); if (!l) return;
+      const p = product(l.id);
+      if (qty <= 0) c.splice(c.indexOf(l), 1); else l.qty = Math.min(qty, p ? p.stock : qty);
+      writeCart(c);
+    },
+    remove(key) { writeCart(readCart().filter((x) => x.key !== key)); },
+    clear() { writeCart([]); },
+    count: () => readCart().reduce((a, b) => a + b.qty, 0),
+    lines() {
+      return readCart().map((l) => ({ ...l, product: product(l.id) })).filter((l) => l.product);
+    }
   };
+  function totals(payMode) {
+    const s = settings(), lines = cart.lines();
+    const subtotal = r2(lines.reduce((a, l) => a + l.product.price * l.qty, 0));
+    const shipping = !lines.length ? 0 : (subtotal >= Number(s.freeShipAbove) ? 0 : Number(s.shippingFee));
+    const codFee = payMode === 'COD' && lines.length ? Number(s.codFee || 0) : 0;
+    return {
+      subtotal, shipping, codFee, total: r2(subtotal + shipping + codFee),
+      count: lines.reduce((a, l) => a + l.qty, 0),
+      freeLeft: Math.max(0, r2(Number(s.freeShipAbove) - subtotal))
+    };
+  }
 
-  return {
-    products: () => db.products,
-    product,
-    addProduct(p) {
+  /* ---------- customer sign-in (Google) ---------- */
+  const DKEY = 'luumiya_demo_user';
+  const Auth = {
+    user() {
+      if (MODE === 'firebase') { const u = fb && fb.user; return u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null; }
+      try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch (_) { return null; }
+    },
+    async signIn() {
+      await init();
+      if (MODE === 'firebase') {
+        const provider = new firebase.auth.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+        try { await fb.auth.signInWithPopup(provider); }
+        catch (e) {
+          if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return fb.auth.signInWithRedirect(provider);
+          if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') throw new Error('Sign-in was cancelled.');
+          console.error(e); throw new Error('Google sign-in failed. Please try again.');
+        }
+        return;
+      }
+      const email = prompt('DEMO SIGN-IN (real Google sign-in works after Firebase setup).\nEnter an email address:');
+      if (!email || !/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error('Sign-in was cancelled.');
+      const name = prompt('Your name:') || email.split('@')[0];
+      localStorage.setItem(DKEY, JSON.stringify({ uid: 'demo-' + email.trim().toLowerCase(), name: name.trim(), email: email.trim(), photo: '' }));
+      window.dispatchEvent(new Event('auth:change'));
+    },
+    async signOut() {
+      await init();
+      if (MODE === 'firebase') await fb.auth.signOut(); else { localStorage.removeItem(DKEY); window.dispatchEvent(new Event('auth:change')); }
+    }
+  };
+  async function listMyOrders() {
+    await init(); const u = Auth.user(); if (!u) return [];
+    if (MODE === 'local') return ldb.orders.filter((o) => o.uid === u.uid);
+    const s = await fb.db.collection('orders').where('uid', '==', u.uid).get();
+    return s.docs.map((d) => d.data()).sort((a, b) => (a.date < b.date ? 1 : -1));
+  }
+
+  /* ---------- orders (customer side) ---------- */
+  async function placeOrder(address, paymentMode, paymentRef) {
+    await init();
+    const s = settings(), lines = cart.lines(), user = Auth.user();
+    if (!user) throw new Error('Please sign in with Google to place your order.');
+    if (!lines.length) throw new Error('Your bag is empty.');
+    for (const l of lines) if (l.qty > l.product.stock) throw new Error(l.product.title + ' has only ' + l.product.stock + ' left.');
+    const t = totals(paymentMode === 'COD' ? 'COD' : 'ONLINE');
+    const inter = address.state.trim().toLowerCase() !== String(CONFIG.SELLER_STATE).trim().toLowerCase();
+    const items = lines.map((l) => {
+      const p = l.product, lineTotal = r2(p.price * l.qty), rate = Number(p.gst);
+      const taxable = r2(lineTotal / (1 + rate / 100)), gst = r2(lineTotal - taxable);
+      return {
+        id: p.id, sku: p.sku, hsn: p.hsn, title: p.title, size: l.size, color: l.color, qty: l.qty,
+        unitPrice: p.price, gstRate: rate, taxable, gst,
+        cgst: inter ? 0 : r2(gst / 2), sgst: inter ? 0 : r2(gst / 2), igst: inter ? gst : 0
+      };
+    });
+    // Shipping & COD handling follow the highest GST rate in the order (composite supply)
+    const sRate = Math.max(...items.map((i) => i.gstRate));
+    const chg = r2(t.shipping + t.codFee), chgTaxable = r2(chg / (1 + sRate / 100)), chgGst = r2(chg - chgTaxable);
+    const now = new Date().toISOString();
+    const order = {
+      id: '', uid: user.uid, email: user.email, date: now, status: 'Order Placed',
+      timeline: ['Order Placed (' + new Date().toLocaleDateString('en-IN') + ')'],
+      address, paymentMode, paymentRef, items,
+      subtotal: t.subtotal, shipping: t.shipping, codFee: t.codFee, total: t.total,
+      shipRate: sRate, shipTaxable: chgTaxable, shipGst: chgGst,
+      shipCgst: inter ? 0 : r2(chgGst / 2), shipSgst: inter ? 0 : r2(chgGst / 2), shipIgst: inter ? chgGst : 0,
+      interstate: inter, courier: '', awb: '', isReturn: false, returnDate: '',
+      stockDeducted: true, restocked: false
+    };
+    const mobileHash = await sha256(String(address.mobile).trim());
+    const trackDoc = (o) => ({
+      id: o.id, mobileHash, status: o.status, timeline: o.timeline, courier: o.courier, awb: o.awb,
+      items: o.items.map((i) => ({ title: i.title, size: i.size, color: i.color, qty: i.qty })),
+      total: o.total, city: address.city, state: address.state, date: o.date
+    });
+
+    if (MODE === 'local') {
+      order.id = newOrderId();
+      order.mobileHash = mobileHash;
+      lines.forEach((l) => { const p = cache.products.find((x) => x.id === l.id); if (p) p.stock = Math.max(0, p.stock - l.qty); });
+      ldb.orders.unshift(order); localSave();
+    } else {
+      let lastErr;
+      for (let i = 0; i < 3; i++) {
+        order.id = newOrderId();
+        try {
+          const b = fb.db.batch();
+          b.set(fb.db.collection('orders').doc(order.id), clean(order));
+          b.set(fb.db.collection('tracking').doc(order.id), clean(trackDoc(order)));
+          lines.forEach((l) => b.update(fb.db.collection('products').doc(l.id), { stock: firebase.firestore.FieldValue.increment(-l.qty) }));
+          await b.commit(); lastErr = null; break;
+        } catch (e) { lastErr = e; if (!/exists|already/i.test(String(e.message))) break; }
+      }
+      if (lastErr) { console.error(lastErr); throw new Error('Could not save your order. Please try again or contact support.'); }
+      lines.forEach((l) => { const p = cache.products.find((x) => x.id === l.id); if (p) p.stock = Math.max(0, p.stock - l.qty); });
+    }
+    cart.clear();
+    return order;
+  }
+
+  async function track(orderId, mobile) {
+    await init();
+    const id = orderId.trim().toUpperCase(), mh = await sha256(String(mobile).trim());
+    if (MODE === 'local') {
+      const o = ldb.orders.find((x) => x.id.toUpperCase() === id && x.mobileHash === mh);
+      return o ? { id: o.id, status: o.status, timeline: o.timeline, courier: o.courier, awb: o.awb, items: o.items, total: o.total, city: o.address.city, state: o.address.state, date: o.date } : null;
+    }
+    try {
+      const d = await fb.db.collection('tracking').doc(id).get();
+      return d.exists && d.data().mobileHash === mh ? d.data() : null;
+    } catch (_) { return null; }
+  }
+
+  async function sendMessage(m) {
+    await init();
+    const doc = { name: m.name, email: m.email, phone: m.phone || '', orderId: m.orderId || '', message: m.message, date: new Date().toISOString(), read: false };
+    if (MODE === 'local') { doc.id = 'MSG' + Date.now(); ldb.messages.unshift(doc); localSave(); }
+    else await fb.db.collection('messages').add(doc);
+  }
+
+  /* ---------- admin ---------- */
+  const Admin = {
+    mode: MODE,
+    async hasLocalPassword() { return !!localStorage.getItem(AKEY); },
+    async setLocalPassword(pw) { localStorage.setItem(AKEY, await sha256(pw)); sessionStorage.setItem(SKEY, '1'); },
+    async login(a, b) {
+      await init();
+      if (MODE === 'firebase') {
+        if (a === 'google') await Auth.signIn(); else await fb.auth.signInWithEmailAndPassword(a, b);
+        if (!(await Admin.isAuthed())) { await fb.auth.signOut(); throw new Error('This account is not the store admin.'); }
+        return true;
+      }
+      if ((await sha256(a)) === localStorage.getItem(AKEY)) { sessionStorage.setItem(SKEY, '1'); return true; }
+      throw new Error('Wrong password');
+    },
+    async logout() { sessionStorage.removeItem(SKEY); if (fb) await fb.auth.signOut(); },
+    async isAuthed() {
+      await init();
+      if (MODE === 'firebase') { const u = fb.user; return !!u && String(u.email || '').toLowerCase() === String(CONFIG.ADMIN_EMAIL).toLowerCase(); }
+      return sessionStorage.getItem(SKEY) === '1';
+    },
+    async allProducts() {
+      await init();
+      if (MODE === 'local') return ldb.products;
+      const s = await fb.db.collection('products').get(); cache.products = s.docs.map((d) => d.data()); return cache.products;
+    },
+    async saveProduct(p) {
+      await init();
       p.id = p.id || 'LM-' + Date.now().toString(36).toUpperCase();
-      p.images = Array.isArray(p.images) ? p.images.slice(0, 4) : [];
-      db.products.unshift(p);
-      save();
+      p.images = (p.images || []).slice(0, 4); p.createdAt ||= new Date().toISOString();
+      if (MODE === 'local') {
+        const i = ldb.products.findIndex((x) => x.id === p.id);
+        if (i > -1) ldb.products[i] = p; else ldb.products.unshift(p);
+        cache.products = ldb.products; localSave();
+      } else {
+        await fb.db.collection('products').doc(p.id).set(clean(p));
+        const i = cache.products.findIndex((x) => x.id === p.id); if (i > -1) cache.products[i] = p; else cache.products.unshift(p);
+      }
       return p;
     },
-    updateProduct(id, patch) {
-      const i = db.products.findIndex((p) => p.id === id);
-      if (i > -1) {
-        if (patch.images) patch.images = patch.images.slice(0, 4);
-        db.products[i] = { ...db.products[i], ...patch };
-        save();
-      }
+    async deleteProduct(id) {
+      await init();
+      if (MODE === 'local') { ldb.products = ldb.products.filter((p) => p.id !== id); cache.products = ldb.products; localSave(); }
+      else { await fb.db.collection('products').doc(id).delete(); cache.products = cache.products.filter((p) => p.id !== id); }
     },
-    deleteProduct(id) {
-      db.products = db.products.filter((p) => p.id !== id);
-      delete db.cart[id];
-      save();
+    async saveSettings(s) {
+      await init(); cache.settings = { ...cache.settings, ...s };
+      if (MODE === 'local') { ldb.settings = cache.settings; localSave(); }
+      else await fb.db.collection('settings').doc('main').set(clean(cache.settings));
     },
-    cartCount: () => Object.values(db.cart).reduce((a, b) => a + b, 0),
-    addToCart(id) { db.cart[id] = (db.cart[id] || 0) + 1; save(); },
-    bumpQty(id, d) {
-      const q = (db.cart[id] || 0) + d;
-      if (q <= 0) delete db.cart[id]; else db.cart[id] = q;
-      save();
+    async listOrders() {
+      await init();
+      if (MODE === 'local') return ldb.orders;
+      const s = await fb.db.collection('orders').orderBy('date', 'desc').limit(1000).get(); return s.docs.map((d) => d.data());
     },
-    cartLines,
-    totals,
-    placeOrder(address, paymentMode, paymentRef) {
-      const t = totals();
-      const interstate = address.state.trim().toLowerCase() !== CONFIG.SELLER_STATE.toLowerCase();
-      const items = cartLines().map(({ product: p, qty }) => {
-        const lineTotal = round2(Number(p.price) * qty);
-        const taxable = round2(lineTotal / (1 + Number(p.gst) / 100));
-        const gst = round2(lineTotal - taxable);
-        return {
-          sku: p.sku, hsn: p.hsn, title: p.title, qty, unitPrice: Number(p.price),
-          gstRate: Number(p.gst), taxable, gst,
-          cgst: interstate ? 0 : round2(gst / 2),
-          sgst: interstate ? 0 : round2(gst / 2),
-          igst: interstate ? gst : 0
-        };
-      });
-      cartLines().forEach(({ product: p, qty }) => { p.stock = Math.max(0, Number(p.stock) - qty); });
-      const order = {
-        id: 'LM' + db.seq++,
-        date: new Date().toISOString(),
-        status: 'Order Placed',
-        timeline: ['Order Placed (' + new Date().toLocaleDateString('en-IN') + ')'],
-        address,
-        paymentMode,
-        paymentRef,
-        items,
-        shipping: t.shipping,
-        total: t.total,
-        interstate,
-        courier: '',
-        awb: '',
-        isReturn: false,
-        returnDate: ''
-      };
-      db.orders.unshift(order);
-      db.cart = {};
-      save();
-      return order;
-    },
-    orders: () => db.orders,
-    updateOrder(id, patch) {
-      const o = db.orders.find((x) => x.id === id);
-      if (!o) return;
+    async updateOrder(order, patch) {
+      await init();
+      const o = clone(order);
       if (patch.status && patch.status !== o.status) {
-        o.timeline = o.timeline || [];
-        o.timeline.push(patch.status + ' (' + new Date().toLocaleDateString('en-IN') + ')');
-      }
-      if (patch.status === 'Returned' && !o.isReturn) {
-        o.isReturn = true;
-        o.returnDate = new Date().toISOString();
+        o.timeline = [...(o.timeline || []), patch.status + ' (' + new Date().toLocaleDateString('en-IN') + ')'];
+        if (patch.status === 'Returned' && !o.isReturn) { o.isReturn = true; o.returnDate = new Date().toISOString(); }
       }
       Object.assign(o, patch);
-      save();
+      const restock = (o.status === 'Cancelled' || o.status === 'Returned') && o.stockDeducted && !o.restocked;
+      if (restock) o.restocked = true;
+      if (MODE === 'local') {
+        const i = ldb.orders.findIndex((x) => x.id === o.id); ldb.orders[i] = o;
+        if (restock) o.items.forEach((it) => { const p = ldb.products.find((x) => x.id === it.id); if (p) p.stock += it.qty; });
+        localSave();
+      } else {
+        const b = fb.db.batch();
+        b.set(fb.db.collection('orders').doc(o.id), clean(o));
+        b.update(fb.db.collection('tracking').doc(o.id), clean({ status: o.status, timeline: o.timeline, courier: o.courier, awb: o.awb }));
+        if (restock) o.items.forEach((it) => b.update(fb.db.collection('products').doc(it.id), { stock: firebase.firestore.FieldValue.increment(it.qty) }));
+        await b.commit();
+      }
+      return o;
     },
-    findOrders(q) {
-      const s = q.trim().toLowerCase();
-      return db.orders.filter((o) => o.id.toLowerCase() === s || o.address.mobile === s);
+    async listMessages() {
+      await init();
+      if (MODE === 'local') return ldb.messages;
+      const s = await fb.db.collection('messages').orderBy('date', 'desc').limit(300).get();
+      return s.docs.map((d) => ({ ...d.data(), id: d.id }));
     },
-    reset() { localStorage.removeItem(KEY); location.reload(); }
+    async setMessageRead(id, read) {
+      if (MODE === 'local') { const m = ldb.messages.find((x) => x.id === id); if (m) { m.read = read; localSave(); } }
+      else await fb.db.collection('messages').doc(id).update({ read });
+    },
+    async deleteMessage(id) {
+      if (MODE === 'local') { ldb.messages = ldb.messages.filter((x) => x.id !== id); localSave(); }
+      else await fb.db.collection('messages').doc(id).delete();
+    },
+    exportData: () => JSON.stringify(ldb || localLoad(), null, 1),
+    importData(txt) {
+      const o = JSON.parse(txt); if (!o || !Array.isArray(o.products)) throw new Error('Invalid backup file');
+      ldb = { products: o.products, orders: o.orders || [], messages: o.messages || [], settings: o.settings || {} }; localSave(); location.reload();
+    },
+    resetLocal() { localStorage.removeItem(LKEY); location.reload(); }
   };
+
+  return { mode: MODE, init, products, product, settings, categories, cart, totals, placeOrder, track, sendMessage, listMyOrders, Auth, Admin, sha256 };
 })();
