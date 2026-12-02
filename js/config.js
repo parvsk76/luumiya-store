@@ -24,8 +24,12 @@ window.CONFIG = {
 
   /* Shared database (customer orders admin ko dikhane ke liye zaroori).
      Firebase console se web-app config paste karein. Khali = Demo Mode (sirf isi browser me data). */
-  FIREBASE: null
-  /* FIREBASE: { apiKey:'...', authDomain:'...', projectId:'...', appId:'...' } */,
+  FIREBASE: {
+    apiKey: 'AIzaSyBNLXyVgnZgYXVyEPATLYZjeQj8gGwQtOU',
+    authDomain: 'skykidsplay13.firebaseapp.com',
+    projectId: 'skykidsplay13',
+    appId: '1:273213293792:web:ca3d7b2c4d270839e9fc85'
+  },
 
   /* Google AdSense: approval ke baad pub ID daalein. Ads sirf content pages par dikhenge,
      cart/checkout/track/admin par kabhi nahi. */
