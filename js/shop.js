@@ -306,99 +306,248 @@
     checkout() {
       let done = false;
       const render = () => {
-      const root = $('#checkoutBody'), s = Store.settings();
-      const online = !!(CONFIG.WORKER_URL && CONFIG.RAZORPAY_KEY_ID);
-      let lines = Store.cart.lines();
-      if (!lines.length) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Nothing to check out</h2><p class="muted">Your bag is empty.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; return; }
-      const codOk = () => s.codEnabled && Store.totals('COD').subtotal <= Number(s.codMax || 1e9);
-      if (!online && !codOk()) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="pages/contact.html">Contact support</a></div>'; return; }
-      const user = Store.Auth.user();
-      if (!user) { root.innerHTML = signInPanel('Sign in to place your order', 'Sign in with Email or Google so your orders, invoices and tracking stay linked to your account.'); bindSignIn(root); return; }
-      const defMode = online ? 'ONLINE' : 'COD';
-      root.innerHTML = `<form id="co" class="two" novalidate>
-        <div>
-          <div class="panel" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="small">Signed in as <b>${esc(user.name || user.email)}</b> (${esc(user.email)})</span><button class="link-btn" id="so" type="button" style="color:var(--plum-2)">Use a different account</button></div>
-          <div class="panel"><h2>Delivery address</h2><div class="form-grid">
-            <label class="f">Full name<input name="name" autocomplete="name" required></label>
-            <label class="f">Mobile number<input name="mobile" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit number" required></label>
-            <label class="f">Email<input name="email" type="email" autocomplete="email" required></label>
-            <label class="f">Pincode<input name="pincode" id="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code" required></label>
-            <label class="f">City or district<input name="city" autocomplete="address-level2" required></label>
-            <label class="f">State<select name="state" autocomplete="address-level1" required><option value="">Select state</option>${UI.STATES.map((x) => `<option>${x}</option>`).join('')}</select></label>
-            <label class="f full">House, flat or building<input name="house" autocomplete="address-line1" required></label>
-            <label class="f full">Street, colony or locality<input name="street" autocomplete="address-line2" required></label>
-            <label class="f">Landmark (optional)<input name="landmark"></label>
-            <label class="f">GSTIN for business invoice (optional)<input name="gstin" maxlength="15" style="text-transform:uppercase"></label>
-          </div><p class="err" id="coErr" role="alert"></p></div>
-          <div class="panel"><h2>Payment</h2>
-            ${online ? `<label class="pay-opt"><input type="radio" name="pay" value="ONLINE" ${defMode === 'ONLINE' ? 'checked' : ''}><span><b>Pay online</b><span class="small muted">UPI, cards, netbanking and wallets via Razorpay</span></span></label>` : ''}
-            ${codOk() ? `<label class="pay-opt"><input type="radio" name="pay" value="COD" ${defMode === 'COD' ? 'checked' : ''}><span><b>Cash on delivery</b><span class="small muted">${Number(s.codFee) ? 'A cash handling fee of ' + INR(s.codFee) + ' applies. ' : ''}Pay when your order arrives.</span></span></label>` : ''}
-            ${!online ? '<p class="small muted" style="margin:0">Online payment is not enabled yet. Cash on delivery is available.</p>' : ''}
+        const root = $('#checkoutBody'), s = Store.settings();
+        const online = !!(CONFIG.WORKER_URL && CONFIG.RAZORPAY_KEY_ID);
+        let lines = Store.cart.lines();
+        if (!lines.length) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Nothing to check out</h2><p class="muted">Your bag is empty.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; return; }
+        const codOk = () => s.codEnabled && Store.totals('COD').subtotal <= Number(s.codMax || 1e9);
+        if (!online && !codOk()) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="pages/contact.html">Contact support</a></div>'; return; }
+        const user = Store.Auth.user();
+        if (!user) { root.innerHTML = signInPanel('Sign in to place your order', 'Sign in with Email or Google so your orders, invoices and tracking stay linked to your account.'); bindSignIn(root); return; }
+        const defMode = online ? 'ONLINE' : 'COD';
+        const ferrHtml = (k) => `<small class="err" data-ferr="${k}" role="alert" style="display:block;min-height:18px;margin-top:4px"></small>`;
+
+        root.innerHTML = `<form id="co" class="two" novalidate>
+          <div>
+            <div class="panel" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="small">Signed in as <b>${esc(user.name || user.email)}</b> (${esc(user.email)})</span><button class="link-btn" id="so" type="button" style="color:var(--plum-2)">Use a different account</button></div>
+            <div class="panel"><h2>Delivery address</h2><div class="form-grid">
+              <label class="f">Full name<input name="name" autocomplete="name" required>${ferrHtml('name')}</label>
+              <label class="f">Mobile number<input name="mobile" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit number" required>${ferrHtml('mobile')}</label>
+              <label class="f">Email<input name="email" type="email" autocomplete="email" required>${ferrHtml('email')}</label>
+              <label class="f">Pincode<input name="pincode" id="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code" required>${ferrHtml('pincode')}</label>
+              <label class="f">City or district<input name="city" autocomplete="address-level2" required>${ferrHtml('city')}</label>
+              <label class="f">State<select name="state" autocomplete="address-level1" required><option value="">Select state</option>${UI.STATES.map((x) => `<option>${x}</option>`).join('')}</select>${ferrHtml('state')}</label>
+              <label class="f full">House, flat or building<input name="house" autocomplete="address-line1" required>${ferrHtml('house')}</label>
+              <label class="f full">Street, colony or locality<input name="street" autocomplete="address-line2" required>${ferrHtml('street')}</label>
+              <label class="f">Landmark (optional)<input name="landmark">${ferrHtml('landmark')}</label>
+              <label class="f">GSTIN for business invoice (optional)<input name="gstin" maxlength="15" style="text-transform:uppercase">${ferrHtml('gstin')}</label>
+            </div><p class="err" id="coErr" role="alert"></p></div>
+            <div class="panel"><h2>Payment</h2>
+              ${online ? `<label class="pay-opt"><input type="radio" name="pay" value="ONLINE" ${defMode === 'ONLINE' ? 'checked' : ''}><span><b>Pay online</b><span class="small muted">UPI, cards, netbanking and wallets via Razorpay</span></span></label>` : ''}
+              ${codOk() ? `<label class="pay-opt"><input type="radio" name="pay" value="COD" ${defMode === 'COD' ? 'checked' : ''}><span><b>Cash on delivery</b><span class="small muted">${Number(s.codFee) ? 'A cash handling fee of ' + INR(s.codFee) + ' applies. ' : ''}Pay when your order arrives.</span></span></label>` : ''}
+              ${!online ? '<p class="small muted" style="margin:0">Online payment is not enabled yet. Cash on delivery is available.</p>' : ''}
+            </div>
           </div>
-        </div>
-        <aside class="panel sum"><h2>Your order</h2><div id="sumBody"></div>
-          <label class="small" style="display:flex;gap:8px;margin:14px 0"><input type="checkbox" id="agree" style="width:auto;margin-top:4px"><span>I agree to the <a href="pages/terms.html" target="_blank" rel="noopener">Terms</a>, <a href="pages/privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="pages/refund-policy.html" target="_blank" rel="noopener">Refund Policy</a>.</span></label>
-          <button class="btn gold block" id="placeBtn" type="submit">Place order</button></aside></form>`;
+          <aside class="panel sum"><h2>Your order</h2><div id="sumBody"></div>
+            <label class="small" style="display:flex;gap:8px;margin:14px 0"><input type="checkbox" id="agree" style="width:auto;margin-top:4px"><span>I agree to the <a href="pages/terms.html" target="_blank" rel="noopener">Terms</a>, <a href="pages/privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="pages/refund-policy.html" target="_blank" rel="noopener">Refund Policy</a>.</span></label>
+            ${ferrHtml('agree')}
+            <button class="btn gold block" id="placeBtn" type="submit">Place order</button></aside></form>`;
 
-      const form = $('#co'); form.name.value = user.name || ''; form.email.value = user.email || ''; form.email.readOnly = true;
-      $('#so').addEventListener('click', () => Store.Auth.signOut());
-      const mode = () => (form.pay ? form.pay.value : 'COD');
-      const sum = () => {
-        lines = Store.cart.lines(); const t = Store.totals(mode() === 'COD' ? 'COD' : 'ONLINE');
-        $('#sumBody').innerHTML = lines.map((l) => `<div class="r small"><span>${esc(l.product.title)}${l.size || l.color ? ' (' + [l.size, l.color].filter(Boolean).map(esc).join(', ') + ')' : ''} × ${l.qty}</span><span>${INR(l.product.price * l.qty)}</span></div>`).join('') +
-          `<div class="r"><span>Shipping</span><span>${t.shipping ? INR(t.shipping) : 'Free'}</span></div>${t.codFee ? `<div class="r"><span>Cash handling fee</span><span>${INR(t.codFee)}</span></div>` : ''}<div class="r total"><span>Total</span><span>${INR(t.total)}</span></div><p class="small muted">Includes GST.</p>`;
-      };
-      sum(); form.addEventListener('change', (e) => { if (e.target.name === 'pay') sum(); });
-      $('#pin').addEventListener('input', async (e) => {
-        if (!/^[1-9]\d{5}$/.test(e.target.value)) return;
-        try {
-          const [d] = await fetch('https://api.postalpincode.in/pincode/' + e.target.value).then((r) => r.json());
-          const po = d && d.Status === 'Success' && d.PostOffice && d.PostOffice[0];
-          if (po) { form.city.value = po.District; const st = UI.STATES.find((x) => x.toLowerCase() === po.State.toLowerCase()); if (st) form.state.value = st; }
-        } catch (_) {}
-      });
+        const form = $('#co');
+        form.name.value = user.name || '';
+        form.email.value = user.email || '';
+        form.email.readOnly = true;
+        $('#so').addEventListener('click', () => Store.Auth.signOut());
 
-      const fail = (m) => { $('#coErr').textContent = m; $('#coErr').scrollIntoView({ block: 'center' }); };
-      async function payOnline(addr, total) {
-        const post = (path, body) => fetch(CONFIG.WORKER_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
-        if (!window.Razorpay) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://checkout.razorpay.com/v1/checkout.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
-        const order = await post('/create-order', { amount: Math.round(total * 100), receipt: 'LM' + Date.now() });
-        if (!order.id) throw new Error('Could not start payment');
-        return new Promise((resolve) => new window.Razorpay({
-          key: CONFIG.RAZORPAY_KEY_ID, order_id: order.id, name: 'LUUMIYA', description: 'Order payment',
-          prefill: { name: addr.name, contact: addr.mobile, email: addr.email }, theme: { color: '#2A1634' },
-          handler: async (res) => { const v = await post('/verify', res); resolve(v.ok ? res.razorpay_payment_id : null); },
-          modal: { ondismiss: () => resolve(null) }
-        }).open());
-      }
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault(); fail('');
-        const f = Object.fromEntries(new FormData(form)), pay = f.pay || 'COD'; delete f.pay;
-        for (const k of ['name', 'mobile', 'email', 'pincode', 'city', 'state', 'house', 'street']) if (!String(f[k] || '').trim()) return fail('Please fill in all required fields.');
-        if (!/^[6-9]\d{9}$/.test(f.mobile)) return fail('Enter a valid 10-digit mobile number.');
-        if (!/^\S+@\S+\.\S+$/.test(f.email)) return fail('Enter a valid email address.');
-        if (!/^[1-9]\d{5}$/.test(f.pincode)) return fail('Enter a valid 6-digit pincode.');
-        if (f.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(f.gstin.toUpperCase())) return fail('That GSTIN does not look valid. Clear it or correct it.');
-        if (!$('#agree').checked) return fail('Please accept the terms to continue.');
-        f.gstin = (f.gstin || '').toUpperCase();
-        const btn = $('#placeBtn'); btn.disabled = true; btn.textContent = 'Placing order…';
-        try {
-          let ref;
-          if (pay === 'ONLINE') {
-            ref = await payOnline(f, Store.totals('ONLINE').total);
-            if (!ref) { toast('Payment was not completed'); btn.disabled = false; btn.textContent = 'Place order'; return; }
-          } else ref = 'COD';
-          const o = await Store.placeOrder(f, pay === 'ONLINE' ? 'ONLINE' : 'COD', ref);
-          root.innerHTML = `<div class="success"><div class="tick" aria-hidden="true">✓</div><h1 style="font-size:2.2rem">Thank you, ${esc(f.name.split(' ')[0])}</h1>
-            <p>Your order is confirmed. Save your order ID to track delivery.</p><div class="oid">${esc(o.id)}</div>
-            <p class="muted">${o.paymentMode === 'COD' ? 'Please keep ' + INR(o.total) + ' ready for cash on delivery.' : 'Payment received: ' + INR(o.total) + ' (ref ' + esc(o.paymentRef) + ').'}</p>
-            <p class="muted small">Track it anytime with this order ID and your mobile number.</p>
-            <div class="cta" style="justify-content:center;margin:20px 0 0"><a class="btn" href="track.html">Track order</a><a class="btn ghost" href="shop.html">Continue shopping</a></div></div>`;
-          done = true; window.scrollTo(0, 0);
-        } catch (err) { btn.disabled = false; btn.textContent = 'Place order'; fail(err.message || 'Something went wrong. Please try again.'); }
-      });
+        const clearFieldErrors = () => {
+          $$('[data-ferr]', form).forEach((el) => { el.textContent = ''; });
+          $('#coErr').textContent = '';
+        };
+
+        const setFieldError = (key, msg) => {
+          clearFieldErrors();
+          const slot = form.querySelector(`[data-ferr="${key}"]`);
+          const input = key === 'agree' ? $('#agree') : form[key];
+          if (slot) {
+            slot.textContent = msg;
+            slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            $('#coErr').textContent = msg;
+            $('#coErr').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          if (input && typeof input.focus === 'function') {
+            input.focus({ preventScroll: true });
+          }
+        };
+
+        form.addEventListener('input', (e) => {
+          const name = e.target.name || e.target.id;
+          const slot = name && form.querySelector(`[data-ferr="${name}"]`);
+          if (slot && slot.textContent) slot.textContent = '';
+          if ($('#coErr').textContent) $('#coErr').textContent = '';
+        });
+
+        const mode = () => (form.pay ? form.pay.value : 'COD');
+        const sum = () => {
+          lines = Store.cart.lines();
+          const t = Store.totals(mode() === 'COD' ? 'COD' : 'ONLINE');
+          $('#sumBody').innerHTML = lines.map((l) => `<div class="r small"><span>${esc(l.product.title)}${l.size || l.color ? ' (' + [l.size, l.color].filter(Boolean).map(esc).join(', ') + ')' : ''} × ${l.qty}</span><span>${INR(l.product.price * l.qty)}</span></div>`).join('') +
+            `<div class="r"><span>Shipping</span><span>${t.shipping ? INR(t.shipping) : 'Free'}</span></div>${t.codFee ? `<div class="r"><span>Cash handling fee</span><span>${INR(t.codFee)}</span></div>` : ''}<div class="r total"><span>Total</span><span>${INR(t.total)}</span></div><p class="small muted">Includes GST.</p>`;
+        };
+        sum();
+
+        form.addEventListener('change', (e) => {
+          if (e.target.name === 'pay') sum();
+          if (e.target.id === 'agree') {
+            const slot = form.querySelector('[data-ferr="agree"]');
+            if (slot) slot.textContent = '';
+          }
+        });
+
+        $('#pin').addEventListener('input', async (e) => {
+          if (!/^[1-9]\d{5}$/.test(e.target.value)) return;
+          try {
+            const [d] = await fetch('https://api.postalpincode.in/pincode/' + e.target.value).then((r) => r.json());
+            const po = d && d.Status === 'Success' && d.PostOffice && d.PostOffice[0];
+            if (po) {
+              form.city.value = po.District;
+              const st = UI.STATES.find((x) => x.toLowerCase() === po.State.toLowerCase());
+              if (st) form.state.value = st;
+            }
+          } catch (_) {}
+        });
+
+        const fail = (m) => {
+          $('#coErr').textContent = m;
+          $('#coErr').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        const workerBase = String(CONFIG.WORKER_URL || '').replace(/\/+$/, '');
+
+        async function payOnline(addr, total) {
+          const post = async (path, body) => {
+            const res = await fetch(workerBase + path, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            let data = {};
+            try { data = await res.json(); } catch (_) {}
+            if (!res.ok) {
+              throw new Error(data.error || data.message || data.detail || ('Payment server error (' + res.status + ')'));
+            }
+            return data;
+          };
+
+          if (!window.Razorpay) {
+            await new Promise((res, rej) => {
+              const sc = document.createElement('script');
+              sc.src = 'https://checkout.razorpay.com/v1/checkout.js';
+              sc.onload = res;
+              sc.onerror = () => rej(new Error('Could not load Razorpay checkout script'));
+              document.head.appendChild(sc);
+            });
+          }
+
+          const order = await post('/create-order', {
+            amount: Math.round(total * 100),
+            currency: 'INR',
+            receipt: 'LM' + Date.now()
+          });
+          if (!order || !order.id) {
+            throw new Error((order && (order.error || order.message)) || 'Could not start payment');
+          }
+
+          return new Promise((resolve, reject) => {
+            const rzp = new window.Razorpay({
+              key: CONFIG.RAZORPAY_KEY_ID,
+              order_id: order.id,
+              amount: order.amount || Math.round(total * 100),
+              currency: order.currency || 'INR',
+              name: 'LUUMIYA',
+              description: 'Order payment',
+              prefill: { name: addr.name, contact: addr.mobile, email: addr.email },
+              theme: { color: '#2A1634' },
+              handler: async (res) => {
+                try {
+                  const v = await post('/verify', res);
+                  resolve(v && v.ok ? res.razorpay_payment_id : null);
+                } catch (err) {
+                  reject(err);
+                }
+              },
+              modal: { ondismiss: () => resolve(null) }
+            });
+            rzp.on('payment.failed', (resp) => {
+              const desc = resp && resp.error && (resp.error.description || resp.error.reason);
+              reject(new Error(desc || 'Payment failed'));
+            });
+            rzp.open();
+          });
+        }
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          clearFieldErrors();
+          const raw = Object.fromEntries(new FormData(form));
+          const pay = raw.pay || 'COD';
+          delete raw.pay;
+
+          const f = {
+            ...raw,
+            name: String(raw.name || '').trim(),
+            mobile: String(raw.mobile || '').replace(/\D/g, ''),
+            email: String(raw.email || '').trim(),
+            pincode: String(raw.pincode || '').replace(/\D/g, ''),
+            city: String(raw.city || '').trim(),
+            state: String(raw.state || '').trim(),
+            house: String(raw.house || '').trim(),
+            street: String(raw.street || '').trim(),
+            landmark: String(raw.landmark || '').trim(),
+            gstin: String(raw.gstin || '').trim().toUpperCase()
+          };
+
+          form.mobile.value = f.mobile;
+          form.pincode.value = f.pincode;
+          if (form.gstin) form.gstin.value = f.gstin;
+
+          if (!f.name) return setFieldError('name', 'Please enter your full name.');
+          if (!f.mobile) return setFieldError('mobile', 'Please enter your mobile number.');
+          if (!/^[6-9]\d{9}$/.test(f.mobile)) return setFieldError('mobile', 'Enter a valid 10-digit mobile number.');
+          if (!f.email || !/^\S+@\S+\.\S+$/.test(f.email)) return setFieldError('email', 'Enter a valid email address.');
+          if (!f.pincode || !/^[1-9]\d{5}$/.test(f.pincode)) return setFieldError('pincode', 'Enter a valid 6-digit pincode.');
+          if (!f.city) return setFieldError('city', 'Please enter your city or district.');
+          if (!f.state) return setFieldError('state', 'Please select your state.');
+          if (!f.house) return setFieldError('house', 'Please enter house, flat or building.');
+          if (!f.street) return setFieldError('street', 'Please enter street, colony or locality.');
+          if (f.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(f.gstin)) {
+            return setFieldError('gstin', 'That GSTIN does not look valid. Clear it or correct it.');
+          }
+          if (!$('#agree').checked) return setFieldError('agree', 'Please accept the terms to continue.');
+
+          const btn = $('#placeBtn');
+          btn.disabled = true;
+          btn.textContent = 'Placing order…';
+          try {
+            let ref;
+            if (pay === 'ONLINE') {
+              ref = await payOnline(f, Store.totals('ONLINE').total);
+              if (!ref) {
+                toast('Payment was not completed');
+                btn.disabled = false;
+                btn.textContent = 'Place order';
+                return;
+              }
+            } else {
+              ref = 'COD';
+            }
+            const o = await Store.placeOrder(f, pay === 'ONLINE' ? 'ONLINE' : 'COD', ref);
+            root.innerHTML = `<div class="success"><div class="tick" aria-hidden="true">✓</div><h1 style="font-size:2.2rem">Thank you, ${esc(f.name.split(' ')[0])}</h1>
+              <p>Your order is confirmed. Save your order ID to track delivery.</p><div class="oid">${esc(o.id)}</div>
+              <p class="muted">${o.paymentMode === 'COD' ? 'Please keep ' + INR(o.total) + ' ready for cash on delivery.' : 'Payment received: ' + INR(o.total) + ' (ref ' + esc(o.paymentRef) + ').'}</p>
+              <p class="muted small">Track it anytime with this order ID and your mobile number.</p>
+              <div class="cta" style="justify-content:center;margin:20px 0 0"><a class="btn" href="track.html">Track order</a><a class="btn ghost" href="shop.html">Continue shopping</a></div></div>`;
+            done = true;
+            window.scrollTo(0, 0);
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = 'Place order';
+            fail(err.message || 'Could not start payment. Please try again.');
+          }
+        });
       };
-      render(); window.addEventListener('auth:change', () => { if (!done) render(); });
+      render();
+      window.addEventListener('auth:change', () => { if (!done) render(); });
     },
 
     account() {
