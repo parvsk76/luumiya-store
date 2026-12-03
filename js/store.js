@@ -36,6 +36,16 @@ const Store = (() => {
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     return 'LM' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + (1000 + Math.floor(Math.random() * 9000));
   };
+  const authErrorText = (e) => {
+    const code = (e && e.code) || '';
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'Incorrect email or password.';
+    if (code === 'auth/email-already-in-use') return 'An account with this email already exists. Try signing in.';
+    if (code === 'auth/weak-password') return 'Password should be at least 6 characters.';
+    if (code === 'auth/invalid-email') return 'Please enter a valid email address.';
+    if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait a minute and try again.';
+    if (code === 'auth/operation-not-allowed') return 'Email/password sign-in is not enabled in Firebase.';
+    return (e && e.message) || 'Authentication failed. Please try again.';
+  };
 
   /* ---------- init ---------- */
   function init() {
@@ -110,12 +120,52 @@ const Store = (() => {
     };
   }
 
-  /* ---------- customer sign-in (Google) ---------- */
+  /* ---------- customer sign-in (Email, Sign-up, Reset & Google) ---------- */
   const DKEY = 'luumiya_demo_user';
   const Auth = {
     user() {
       if (MODE === 'firebase') { const u = fb && fb.user; return u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null; }
       try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch (_) { return null; }
+    },
+    async signInWithEmail(email, password) {
+      await init();
+      const em = String(email || '').trim();
+      if (MODE === 'firebase') {
+        try {
+          const cred = await fb.auth.signInWithEmailAndPassword(em, password);
+          fb.user = cred.user;
+          window.dispatchEvent(new Event('auth:change'));
+          return;
+        } catch (e) { throw new Error(authErrorText(e)); }
+      }
+      localStorage.setItem(DKEY, JSON.stringify({ uid: 'demo-' + em.toLowerCase(), name: em.split('@')[0], email: em, photo: '' }));
+      window.dispatchEvent(new Event('auth:change'));
+    },
+    async signUpWithEmail(email, password, name) {
+      await init();
+      const em = String(email || '').trim();
+      const nm = String(name || '').trim() || em.split('@')[0];
+      if (MODE === 'firebase') {
+        try {
+          const cred = await fb.auth.createUserWithEmailAndPassword(em, password);
+          if (cred.user && typeof cred.user.updateProfile === 'function') {
+            await cred.user.updateProfile({ displayName: nm });
+          }
+          fb.user = fb.auth.currentUser || cred.user;
+          window.dispatchEvent(new Event('auth:change'));
+          return;
+        } catch (e) { throw new Error(authErrorText(e)); }
+      }
+      localStorage.setItem(DKEY, JSON.stringify({ uid: 'demo-' + em.toLowerCase(), name: nm, email: em, photo: '' }));
+      window.dispatchEvent(new Event('auth:change'));
+    },
+    async resetPassword(email) {
+      await init();
+      const em = String(email || '').trim();
+      if (MODE === 'firebase') {
+        try { await fb.auth.sendPasswordResetEmail(em); return; }
+        catch (e) { throw new Error(authErrorText(e)); }
+      }
     },
     async signIn() {
       await init();
@@ -151,7 +201,7 @@ const Store = (() => {
   async function placeOrder(address, paymentMode, paymentRef) {
     await init();
     const s = settings(), lines = cart.lines(), user = Auth.user();
-    if (!user) throw new Error('Please sign in with Google to place your order.');
+    if (!user) throw new Error('Please sign in to place your order.');
     if (!lines.length) throw new Error('Your bag is empty.');
     for (const l of lines) if (l.qty > l.product.stock) throw new Error(l.product.title + ' has only ' + l.product.stock + ' left.');
     const t = totals(paymentMode === 'COD' ? 'COD' : 'ONLINE');
@@ -330,5 +380,4 @@ const Store = (() => {
     resetLocal() { localStorage.removeItem(LKEY); location.reload(); }
   };
 
-  return { mode: MODE, init, products, product, settings, categories, cart, totals, placeOrder, track, sendMessage, listMyOrders, Auth, Admin, sha256 };
-})();
+  return { mode: MODE, init, products, product
