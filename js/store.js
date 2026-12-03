@@ -380,4 +380,5 @@ const Store = (() => {
     resetLocal() { localStorage.removeItem(LKEY); location.reload(); }
   };
 
-  return { mode: MODE, init, products, product
+  return { mode: MODE, init, products, product, settings, categories, cart, totals, placeOrder, track, sendMessage, listMyOrders, Auth, Admin, sha256 };
+})();
