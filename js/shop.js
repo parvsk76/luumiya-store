@@ -10,10 +10,160 @@
   };
 
   const GICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
-  const signInPanel = (title, text) => `<div class="success" style="margin:48px auto"><h2>${title}</h2><p class="muted">${text}</p>
-    <button class="btn gold" id="gsign" type="button">${GICON} Continue with Google</button><p class="err" id="gerr" role="alert" style="margin-top:12px"></p>
-    ${Store.mode === 'local' ? '<p class="small muted">Demo mode: this simulates sign-in so you can test the flow. Real Google sign-in turns on after Firebase setup.</p>' : ''}</div>`;
-  const bindSignIn = (root) => { const b = root.querySelector('#gsign'); if (b) b.addEventListener('click', async () => { b.disabled = true; try { await Store.Auth.signIn(); } catch (e) { root.querySelector('#gerr').textContent = e.message; b.disabled = false; } }); };
+
+  const signInPanel = (title, text) => `<div class="panel" style="margin:36px auto;max-width:460px">
+    <h2 style="margin-top:0">${title}</h2>
+    <p class="muted small">${text}</p>
+    <div style="display:flex;gap:8px;margin:16px 0">
+      <button class="btn sm" id="tabLogin" type="button" aria-pressed="true">Sign in</button>
+      <button class="btn ghost sm" id="tabSignup" type="button" aria-pressed="false">Create account</button>
+      <button class="btn ghost sm" id="tabReset" type="button" aria-pressed="false">Forgot password</button>
+    </div>
+    <form id="authEmailForm" novalidate>
+      <div id="nameWrap" style="display:none;margin-bottom:12px">
+        <label class="f">Full name<input id="authName" type="text" autocomplete="name" placeholder="Your name"></label>
+      </div>
+      <div style="margin-bottom:12px">
+        <label class="f">Email address<input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+      </div>
+      <div id="passWrap" style="margin-bottom:14px">
+        <label class="f">Password<input id="authPass" type="password" autocomplete="current-password" placeholder="Enter password" required></label>
+      </div>
+      <button class="btn gold block" id="authSubmit" type="submit">Sign in</button>
+    </form>
+    <p class="small" id="authMsg" role="status" style="margin:10px 0 0;color:var(--ok)"></p>
+    <p class="err" id="gerr" role="alert" style="margin:8px 0 0"></p>
+    <hr style="margin:18px 0;border:0;border-top:1px solid var(--line,#e5e5e5)">
+    <button class="btn ghost block" id="gsign" type="button">${GICON} Continue with Google</button>
+    ${Store.mode === 'local' ? '<p class="small muted" style="margin-top:10px">Demo mode: this simulates sign-in so you can test the flow. Real sign-in turns on after Firebase setup.</p>' : ''}
+  </div>`;
+
+  const getCompatAuth = () => (window.firebase && typeof window.firebase.auth === 'function' ? window.firebase.auth() : null);
+
+  const authActions = {
+    async emailLogin(email, pass) {
+      if (Store.Auth && typeof Store.Auth.signInWithEmail === 'function') return Store.Auth.signInWithEmail(email, pass);
+      const fbAuth = getCompatAuth();
+      if (fbAuth) return fbAuth.signInWithEmailAndPassword(email, pass);
+      if (Store.Auth && typeof Store.Auth.signIn === 'function') return Store.Auth.signIn({ email, mode: 'login' });
+      throw new Error('Email sign-in is not configured.');
+    },
+    async emailSignup(name, email, pass) {
+      if (Store.Auth && typeof Store.Auth.signUpWithEmail === 'function') return Store.Auth.signUpWithEmail(email, pass, name);
+      const fbAuth = getCompatAuth();
+      if (fbAuth) {
+        const cred = await fbAuth.createUserWithEmailAndPassword(email, pass);
+        if (name && cred.user && typeof cred.user.updateProfile === 'function') {
+          await cred.user.updateProfile({ displayName: name });
+        }
+        return cred;
+      }
+      if (Store.Auth && typeof Store.Auth.signIn === 'function') return Store.Auth.signIn({ name, email, mode: 'signup' });
+      throw new Error('Sign up is not configured.');
+    },
+    async resetPassword(email) {
+      if (Store.Auth && typeof Store.Auth.resetPassword === 'function') return Store.Auth.resetPassword(email);
+      const fbAuth = getCompatAuth();
+      if (fbAuth) return fbAuth.sendPasswordResetEmail(email);
+      throw new Error('Password reset is not configured.');
+    }
+  };
+
+  const bindSignIn = (root) => {
+    let mode = 'login';
+    const gBtn = root.querySelector('#gsign');
+    const gErr = root.querySelector('#gerr');
+    const msgEl = root.querySelector('#authMsg');
+    const form = root.querySelector('#authEmailForm');
+    const nameWrap = root.querySelector('#nameWrap');
+    const passWrap = root.querySelector('#passWrap');
+    const passInput = root.querySelector('#authPass');
+    const submitBtn = root.querySelector('#authSubmit');
+    const tabs = {
+      login: root.querySelector('#tabLogin'),
+      signup: root.querySelector('#tabSignup'),
+      reset: root.querySelector('#tabReset')
+    };
+
+    const setMode = (next) => {
+      mode = next;
+      gErr.textContent = '';
+      msgEl.textContent = '';
+      Object.entries(tabs).forEach(([k, el]) => {
+        if (!el) return;
+        const active = k === mode;
+        el.setAttribute('aria-pressed', String(active));
+        el.className = active ? 'btn sm' : 'btn ghost sm';
+      });
+      if (nameWrap) nameWrap.style.display = mode === 'signup' ? 'block' : 'none';
+      if (passWrap) passWrap.style.display = mode === 'reset' ? 'none' : 'block';
+      if (passInput) {
+        passInput.required = mode !== 'reset';
+        passInput.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+      }
+      if (submitBtn) {
+        submitBtn.textContent = mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Sign in';
+      }
+    };
+
+    Object.entries(tabs).forEach(([k, el]) => {
+      if (el) el.addEventListener('click', () => setMode(k));
+    });
+
+    if (gBtn) {
+      gBtn.addEventListener('click', async () => {
+        gBtn.disabled = true;
+        gErr.textContent = '';
+        msgEl.textContent = '';
+        try {
+          await Store.Auth.signIn();
+        } catch (e) {
+          gErr.textContent = (e && e.message) || 'Google sign-in failed.';
+          gBtn.disabled = false;
+        }
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        gErr.textContent = '';
+        msgEl.textContent = '';
+        const name = (root.querySelector('#authName')?.value || '').trim();
+        const email = (root.querySelector('#authEmail')?.value || '').trim();
+        const pass = passInput ? passInput.value : '';
+
+        if (!/^\S+@\S+\.\S+$/.test(email)) {
+          gErr.textContent = 'Please enter a valid email address.';
+          return;
+        }
+        if (mode !== 'reset' && pass.length < 6) {
+          gErr.textContent = 'Password must be at least 6 characters.';
+          return;
+        }
+        if (mode === 'signup' && !name) {
+          gErr.textContent = 'Please enter your full name.';
+          return;
+        }
+
+        submitBtn.disabled = true;
+        try {
+          if (mode === 'login') {
+            await authActions.emailLogin(email, pass);
+          } else if (mode === 'signup') {
+            await authActions.emailSignup(name, email, pass);
+          } else {
+            await authActions.resetPassword(email);
+            msgEl.textContent = 'Password reset link sent to ' + email + '. Check your inbox and spam folder.';
+          }
+        } catch (err) {
+          gErr.textContent = (err && err.message) || 'Authentication failed. Please try again.';
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    }
+  };
 
   const routes = {
     home() {
@@ -138,7 +288,7 @@
             <dl><div class="r"><dt>Subtotal (${t.count} item${t.count > 1 ? 's' : ''})</dt><dd style="margin:0">${INR(t.subtotal)}</dd></div>
             <div class="r"><dt>Shipping</dt><dd style="margin:0">${t.shipping ? INR(t.shipping) : 'Free'}</dd></div>
             <div class="r total"><dt>Total</dt><dd style="margin:0">${INR(t.total)}</dd></div></dl>
-            <p class="small muted">All prices include GST. You will sign in with Google at checkout. Any cash on delivery fee is shown there.</p>
+            <p class="small muted">All prices include GST. Sign in with Email or Google at checkout. Any cash on delivery fee is shown there.</p>
             <a class="btn gold block" href="checkout.html">Proceed to checkout</a></aside></div>`;
       };
       box.addEventListener('click', (e) => {
@@ -163,7 +313,7 @@
       const codOk = () => s.codEnabled && Store.totals('COD').subtotal <= Number(s.codMax || 1e9);
       if (!online && !codOk()) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="pages/contact.html">Contact support</a></div>'; return; }
       const user = Store.Auth.user();
-      if (!user) { root.innerHTML = signInPanel('Sign in to place your order', 'We use Google sign-in so your orders, invoices and tracking stay linked to your account. We only receive your name and email address.'); bindSignIn(root); return; }
+      if (!user) { root.innerHTML = signInPanel('Sign in to place your order', 'Sign in with Email or Google so your orders, invoices and tracking stay linked to your account.'); bindSignIn(root); return; }
       const defMode = online ? 'ONLINE' : 'COD';
       root.innerHTML = `<form id="co" class="two" novalidate>
         <div>
@@ -255,7 +405,7 @@
       const root = $('#accountBody');
       const render = async () => {
         const u = Store.Auth.user();
-        if (!u) { root.innerHTML = signInPanel('Sign in to your account', 'See your orders, track deliveries and check out faster. We only receive your name and email address.'); bindSignIn(root); return; }
+        if (!u) { root.innerHTML = signInPanel('Sign in to your account', 'Sign in with Email or Google to see your orders, track deliveries and check out faster.'); bindSignIn(root); return; }
         root.innerHTML = '<p class="muted">Loading your orders…</p>';
         let list = []; try { list = await Store.listMyOrders(); } catch (e) { console.error(e); }
         root.innerHTML = `<div class="panel" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
