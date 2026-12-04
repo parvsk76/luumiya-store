@@ -111,7 +111,18 @@ const Store = (() => {
   function totals(payMode) {
     const s = settings(), lines = cart.lines();
     const subtotal = r2(lines.reduce((a, l) => a + l.product.price * l.qty, 0));
-    const shipping = !lines.length ? 0 : (subtotal >= Number(s.freeShipAbove) ? 0 : Number(s.shippingFee));
+    let shipping = 0;
+    if (lines.length) {
+      const hasCustom = lines.some((l) => Number(l.product.customShipping) > 0);
+      if (hasCustom) {
+        shipping = r2(lines.reduce((a, l) => {
+          const cs = Number(l.product.customShipping) || 0;
+          return a + (cs > 0 ? cs * l.qty : 0);
+        }, 0));
+      } else {
+        shipping = subtotal >= Number(s.freeShipAbove) ? 0 : Number(s.shippingFee);
+      }
+    }
     const codFee = payMode === 'COD' && lines.length ? Number(s.codFee || 0) : 0;
     return {
       subtotal, shipping, codFee, total: r2(subtotal + shipping + codFee),
@@ -211,7 +222,7 @@ const Store = (() => {
       const taxable = r2(lineTotal / (1 + rate / 100)), gst = r2(lineTotal - taxable);
       return {
         id: p.id, sku: p.sku, hsn: p.hsn, title: p.title, size: l.size, color: l.color, qty: l.qty,
-        unitPrice: p.price, gstRate: rate, taxable, gst,
+        unitPrice: p.price, customShipping: Number(p.customShipping) || 0, gstRate: rate, taxable, gst,
         cgst: inter ? 0 : r2(gst / 2), sgst: inter ? 0 : r2(gst / 2), igst: inter ? gst : 0
       };
     });
