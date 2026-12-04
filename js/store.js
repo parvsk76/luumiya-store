@@ -215,7 +215,6 @@ const Store = (() => {
         cgst: inter ? 0 : r2(gst / 2), sgst: inter ? 0 : r2(gst / 2), igst: inter ? gst : 0
       };
     });
-    // Shipping & COD handling follow the highest GST rate in the order (composite supply)
     const sRate = Math.max(...items.map((i) => i.gstRate));
     const chg = r2(t.shipping + t.codFee), chgTaxable = r2(chg / (1 + sRate / 100)), chgGst = r2(chg - chgTaxable);
     const now = new Date().toISOString();
@@ -226,7 +225,7 @@ const Store = (() => {
       subtotal: t.subtotal, shipping: t.shipping, codFee: t.codFee, total: t.total,
       shipRate: sRate, shipTaxable: chgTaxable, shipGst: chgGst,
       shipCgst: inter ? 0 : r2(chgGst / 2), shipSgst: inter ? 0 : r2(chgGst / 2), shipIgst: inter ? chgGst : 0,
-      interstate: inter, courier: '', awb: '', isReturn: false, returnDate: '',
+      interstate: inter, courier: 'Blue Dart', awb: '', isReturn: false, returnDate: '',
       stockDeducted: true, restocked: false
     };
     const mobileHash = await sha256(String(address.mobile).trim());
@@ -260,16 +259,48 @@ const Store = (() => {
     return order;
   }
 
+  // Live Blue Dart auto-refresh when customer opens track.html
+  async function liveBlueDartPull(doc) {
+    if (!doc || !doc.awb || !CONFIG.WORKER_URL) return doc;
+    if (['Delivered', 'Returned', 'Cancelled'].includes(doc.status)) return doc;
+    try {
+      const r = await fetch(CONFIG.WORKER_URL.replace(/\/$/, '') + '/bluedart-track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ awbs: [doc.awb] })
+      });
+      const d = await r.json();
+      const tr = d && d.results && d.results[doc.awb];
+      if (!tr || !tr.status) return doc;
+      const nextTimeline = [...(doc.timeline || [])];
+      if (tr.status !== doc.status) {
+        nextTimeline.push(tr.status + ' (' + new Date().toLocaleDateString('en-IN') + ')');
+      }
+      if (tr.scanNote && !nextTimeline.includes(tr.scanNote)) {
+        nextTimeline.push(tr.scanNote);
+      }
+      const updated = { ...doc, status: tr.status, timeline: nextTimeline, courier: doc.courier || 'Blue Dart' };
+      if (MODE === 'firebase' && fb && fb.db && (tr.status !== doc.status || nextTimeline.length !== (doc.timeline || []).length)) {
+        fb.db.collection('tracking').doc(doc.id).update(clean({ status: updated.status, timeline: updated.timeline })).catch(() => {});
+      }
+      return updated;
+    } catch (_) {
+      return doc;
+    }
+  }
+
   async function track(orderId, mobile) {
     await init();
     const id = orderId.trim().toUpperCase(), mh = await sha256(String(mobile).trim());
     if (MODE === 'local') {
       const o = ldb.orders.find((x) => x.id.toUpperCase() === id && x.mobileHash === mh);
-      return o ? { id: o.id, status: o.status, timeline: o.timeline, courier: o.courier, awb: o.awb, items: o.items, total: o.total, city: o.address.city, state: o.address.state, date: o.date } : null;
+      if (!o) return null;
+      return liveBlueDartPull({ id: o.id, status: o.status, timeline: o.timeline, courier: o.courier, awb: o.awb, items: o.items, total: o.total, city: o.address.city, state: o.address.state, date: o.date });
     }
     try {
       const d = await fb.db.collection('tracking').doc(id).get();
-      return d.exists && d.data().mobileHash === mh ? d.data() : null;
+      if (!d.exists || d.data().mobileHash !== mh) return null;
+      return liveBlueDartPull(d.data());
     } catch (_) { return null; }
   }
 
@@ -335,12 +366,16 @@ const Store = (() => {
       if (MODE === 'local') return ldb.orders;
       const s = await fb.db.collection('orders').orderBy('date', 'desc').limit(1000).get(); return s.docs.map((d) => d.data());
     },
-    async updateOrder(order, patch) {
+    async updateOrder(order, patch, extraNote) {
       await init();
       const o = clone(order);
+      o.timeline = [...(o.timeline || [])];
       if (patch.status && patch.status !== o.status) {
-        o.timeline = [...(o.timeline || []), patch.status + ' (' + new Date().toLocaleDateString('en-IN') + ')'];
+        o.timeline.push(patch.status + ' (' + new Date().toLocaleDateString('en-IN') + ')');
         if (patch.status === 'Returned' && !o.isReturn) { o.isReturn = true; o.returnDate = new Date().toISOString(); }
+      }
+      if (extraNote && !o.timeline.includes(extraNote)) {
+        o.timeline.push(extraNote);
       }
       Object.assign(o, patch);
       const restock = (o.status === 'Cancelled' || o.status === 'Returned') && o.stockDeducted && !o.restocked;
