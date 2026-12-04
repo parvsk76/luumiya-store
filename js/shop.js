@@ -412,19 +412,45 @@
           $('#coErr').scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
 
-        const workerBase = String(CONFIG.WORKER_URL || '').replace(/\/+$/, '');
+        const workerBase = String(CONFIG.WORKER_URL || '').trim().replace(/\/+$/, '');
 
         async function payOnline(addr, total) {
+          if (!workerBase || !CONFIG.RAZORPAY_KEY_ID) {
+            throw new Error('Online payment configuration is missing (WORKER_URL or RAZORPAY_KEY_ID).');
+          }
+
+          const amountPaise = Math.round(Number(total) * 100);
+          if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+            throw new Error('Invalid order amount for online payment.');
+          }
+
           const post = async (path, body) => {
-            const res = await fetch(workerBase + path, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body)
-            });
+            let res;
+            try {
+              res = await fetch(workerBase + path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+              });
+            } catch (_) {
+              throw new Error('Cannot reach payment server (' + workerBase + path + '). Check Worker deployment or CORS.');
+            }
+
+            const rawText = await res.text();
             let data = {};
-            try { data = await res.json(); } catch (_) {}
+            try {
+              data = rawText ? JSON.parse(rawText) : {};
+            } catch (_) {
+              data = { message: rawText.slice(0, 180) };
+            }
+
             if (!res.ok) {
-              throw new Error(data.error || data.message || data.detail || ('Payment server error (' + res.status + ')'));
+              throw new Error(
+                data.error ||
+                data.message ||
+                data.detail ||
+                ('Payment server error (' + res.status + ' on ' + path + ')')
+              );
             }
             return data;
           };
@@ -440,38 +466,60 @@
           }
 
           const order = await post('/create-order', {
-            amount: Math.round(total * 100),
+            amount: amountPaise,
             currency: 'INR',
             receipt: 'LM' + Date.now()
           });
+
           if (!order || !order.id) {
-            throw new Error((order && (order.error || order.message)) || 'Could not start payment');
+            throw new Error((order && (order.error || order.message)) || 'Could not create Razorpay order');
           }
 
           return new Promise((resolve, reject) => {
+            let settled = false;
+            const doneResolve = (val) => {
+              if (!settled) {
+                settled = true;
+                resolve(val);
+              }
+            };
+            const doneReject = (err) => {
+              if (!settled) {
+                settled = true;
+                reject(err);
+              }
+            };
+
             const rzp = new window.Razorpay({
               key: CONFIG.RAZORPAY_KEY_ID,
               order_id: order.id,
-              amount: order.amount || Math.round(total * 100),
+              amount: Number(order.amount) || amountPaise,
               currency: order.currency || 'INR',
-              name: 'LUUMIYA',
+              name: CONFIG.BRAND || 'LUUMIYA',
               description: 'Order payment',
               prefill: { name: addr.name, contact: addr.mobile, email: addr.email },
               theme: { color: '#2A1634' },
               handler: async (res) => {
                 try {
                   const v = await post('/verify', res);
-                  resolve(v && v.ok ? res.razorpay_payment_id : null);
+                  if (v && v.ok) {
+                    doneResolve(res.razorpay_payment_id);
+                  } else {
+                    doneReject(new Error((v && (v.error || v.message)) || 'Payment verification failed'));
+                  }
                 } catch (err) {
-                  reject(err);
+                  doneReject(err);
                 }
               },
-              modal: { ondismiss: () => resolve(null) }
+              modal: { ondismiss: () => doneResolve(null) }
             });
+
             rzp.on('payment.failed', (resp) => {
-              const desc = resp && resp.error && (resp.error.description || resp.error.reason);
-              reject(new Error(desc || 'Payment failed'));
+              const errObj = resp && resp.error;
+              const desc = errObj && (errObj.description || errObj.reason || errObj.code);
+              doneReject(new Error(desc || 'Payment failed'));
             });
+
             rzp.open();
           });
         }
@@ -540,9 +588,10 @@
             done = true;
             window.scrollTo(0, 0);
           } catch (err) {
+            console.error('Checkout error:', err);
             btn.disabled = false;
             btn.textContent = 'Place order';
-            fail(err.message || 'Could not start payment. Please try again.');
+            fail((err && err.message) || 'Could not start payment. Please try again.');
           }
         });
       };
