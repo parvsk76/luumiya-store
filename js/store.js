@@ -113,15 +113,12 @@ const Store = (() => {
     const subtotal = r2(lines.reduce((a, l) => a + l.product.price * l.qty, 0));
     let shipping = 0;
     if (lines.length) {
-      const hasCustom = lines.some((l) => Number(l.product.customShipping) > 0);
-      if (hasCustom) {
-        shipping = r2(lines.reduce((a, l) => {
-          const cs = Number(l.product.customShipping) || 0;
-          return a + (cs > 0 ? cs * l.qty : 0);
-        }, 0));
-      } else {
-        shipping = subtotal >= Number(s.freeShipAbove) ? 0 : Number(s.shippingFee);
-      }
+      const defaultFee = subtotal >= Number(s.freeShipAbove) ? 0 : Number(s.shippingFee || 0);
+      const customLines = lines.filter((l) => Number(l.product.customShipping) > 0);
+      const standardLines = lines.filter((l) => !(Number(l.product.customShipping) > 0));
+      const customShip = customLines.reduce((a, l) => a + Number(l.product.customShipping) * l.qty, 0);
+      const standardShip = standardLines.length ? defaultFee : 0;
+      shipping = r2(customShip + standardShip);
     }
     const codFee = payMode === 'COD' && lines.length ? Number(s.codFee || 0) : 0;
     return {
