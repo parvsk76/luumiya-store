@@ -96,17 +96,18 @@
     $('#view').innerHTML = `<div class="toolrow"><input id="pq" type="search" placeholder="Search title or SKU" value="${esc(f.q)}" class="grow" aria-label="Search products">
       <select id="pc" aria-label="Category"><option value="ALL">All categories</option>${Store.categories().map((c) => `<option ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <button class="btn gold" id="newProd" type="button">Add product</button></div>
-      <div class="tbl"><table class="t"><thead><tr><th></th><th>Product</th><th>Category</th><th>HSN / GST</th><th class="num">MRP / Price</th><th>Stock</th><th>Status</th><th></th></tr></thead><tbody>
+      <div class="tbl"><table class="t"><thead><tr><th></th><th>Product</th><th>Category</th><th>HSN / GST</th><th class="num">MRP / Price</th><th>Shipping</th><th>Stock</th><th>Status</th><th></th></tr></thead><tbody>
       ${list.length ? list.map((p) => `<tr><td><span class="thumb">${art(p)}</span></td><td><b>${esc(p.title)}</b><div class="sub">SKU ${esc(p.sku)} · ${(p.images || []).filter(Boolean).length}/4 photos</div></td><td>${esc(p.category)}</td><td>${esc(p.hsn)}<div class="sub">${p.gst}%</div></td><td class="num"><s class="sub">${INR(p.mrp)}</s><br><b>${INR(p.price)}</b></td>
+      <td>${Number(p.customShipping) > 0 ? `<b>${INR(p.customShipping)}</b><div class="sub">Custom</div>` : '<span class="sub">Default</span>'}</td>
       <td><span class="badge ${p.stock > 5 ? 'ok' : p.stock ? 'warn' : 'bad'}">${p.stock}</span></td><td>${p.active === false ? '<span class="badge">Hidden</span>' : '<span class="badge ok">Live</span>'}${p.featured ? ' <span class="badge">Featured</span>' : ''}</td>
-      <td><div class="acts"><button class="btn ghost sm" data-edit="${esc(p.id)}" type="button">Edit</button><button class="btn ghost sm" data-dup="${esc(p.id)}" type="button">Duplicate</button><button class="btn ghost sm" data-tog="${esc(p.id)}" type="button">${p.active === false ? 'Show' : 'Hide'}</button><button class="btn danger sm" data-del="${esc(p.id)}" type="button">Delete</button></div></td></tr>`).join('') : `<tr><td colspan="8" class="hint" style="padding:30px;text-align:center">${state.products.length ? 'No products match your search.' : 'Your catalogue is empty. Add your first product, or <button class="btn ghost sm" data-seed type="button">load 7 sample products</button>.'}</td></tr>`}</tbody></table></div>`;
+      <td><div class="acts"><button class="btn ghost sm" data-edit="${esc(p.id)}" type="button">Edit</button><button class="btn ghost sm" data-dup="${esc(p.id)}" type="button">Duplicate</button><button class="btn ghost sm" data-tog="${esc(p.id)}" type="button">${p.active === false ? 'Show' : 'Hide'}</button><button class="btn danger sm" data-del="${esc(p.id)}" type="button">Delete</button></div></td></tr>`).join('') : `<tr><td colspan="9" class="hint" style="padding:30px;text-align:center">${state.products.length ? 'No products match your search.' : 'Your catalogue is empty. Add your first product, or <button class="btn ghost sm" data-seed type="button">load 7 sample products</button>.'}</td></tr>`}</tbody></table></div>`;
     $('#pq').addEventListener('input', (e) => { f.q = e.target.value; products(); const i = $('#pq'); i.focus(); i.setSelectionRange(f.q.length, f.q.length); });
     $('#pc').addEventListener('change', (e) => { f.cat = e.target.value; products(); });
   }
 
   const GST_HINT = { Cosmetics: 'Skincare HSN 3304, GST usually 18%.', Garments: 'Apparel up to ₹2,500 per piece is usually 5%, above that 18%. Confirm HSN with your CA.', Footwear: 'Footwear up to ₹2,500 per pair is usually 5%, above that 18%. Confirm HSN with your CA.' };
   function productForm(ex, asNew) {
-    const p = ex || { id: '', title: '', category: 'Cosmetics', sku: '', hsn: '3304', gst: 18, mrp: '', price: '', stock: 20, weight: 200, featured: false, active: true, desc: '', specs: [], sizes: [], colors: [], origin: 'India', maker: 'Marketed by Vaani Trading, Kolkata, West Bengal, India', returnable: false, images: [] };
+    const p = ex || { id: '', title: '', category: 'Cosmetics', sku: '', hsn: '3304', gst: 18, mrp: '', price: '', customShipping: '', stock: 20, weight: 200, featured: false, active: true, desc: '', specs: [], sizes: [], colors: [], origin: 'India', maker: 'Marketed by Vaani Trading, Kolkata, West Bengal, India', returnable: false, images: [] };
     draftImages = [0, 1, 2, 3].map((i) => (p.images || [])[i] || '');
     open(`<h2>${ex && !asNew ? 'Edit product' : 'Add product'}</h2><form id="pform" class="fg" novalidate>
       <input type="hidden" name="pid" value="${esc(p.id)}">
@@ -118,6 +119,7 @@
       <p class="hint full" id="gstHint" style="margin:-6px 0 0">${GST_HINT[p.category]}</p>
       <label class="f">MRP (₹)<input name="mrp" type="number" min="1" step="0.01" value="${esc(p.mrp)}" required></label>
       <label class="f">Selling price (₹, GST included)<input name="price" type="number" min="1" step="0.01" value="${esc(p.price)}" required></label>
+      <label class="f">Custom shipping fee (₹)<small>Optional. Leave empty or 0 to use store shipping rule.</small><input name="customShipping" type="number" min="0" step="0.01" value="${esc(p.customShipping ?? '')}" placeholder="e.g. 49"></label>
       <label class="f">Stock quantity<input name="stock" type="number" min="0" value="${esc(p.stock)}" required></label>
       <label class="f">Weight (grams)<input name="weight" type="number" min="1" value="${esc(p.weight || 200)}"></label>
       <label class="f full">Description<textarea name="desc" required>${esc(p.desc)}</textarea></label>
@@ -148,13 +150,14 @@
   async function saveProduct(form) {
     const f = Object.fromEntries(new FormData(form)), err = $('#perr'); err.textContent = '';
     const mrp = Number(f.mrp), price = Number(f.price);
+    const customShipping = Math.max(0, Number(f.customShipping) || 0);
     if (!f.title.trim() || !f.sku.trim() || !f.desc.trim()) return (err.textContent = 'Title, SKU and description are required.');
     if (!(price > 0) || !(mrp > 0)) return (err.textContent = 'Enter a valid MRP and selling price.');
     if (price > mrp) return (err.textContent = 'Selling price cannot be higher than MRP.');
     if (!/^\d{4,8}$/.test(f.hsn.trim())) return (err.textContent = 'HSN code should be 4 to 8 digits.');
     if (state.products.some((x) => x.sku === f.sku.trim() && x.id !== f.pid)) return (err.textContent = 'Another product already uses this SKU.');
     const old = state.products.find((x) => x.id === f.pid) || {};
-    const p = { ...old, id: f.pid, title: f.title.trim(), category: f.category, sku: f.sku.trim(), hsn: f.hsn.trim(), gst: Number(f.gst), mrp, price, stock: Math.max(0, parseInt(f.stock, 10) || 0), weight: Number(f.weight) || 200,
+    const p = { ...old, id: f.pid, title: f.title.trim(), category: f.category, sku: f.sku.trim(), hsn: f.hsn.trim(), gst: Number(f.gst), mrp, price, customShipping, stock: Math.max(0, parseInt(f.stock, 10) || 0), weight: Number(f.weight) || 200,
       desc: f.desc.trim(), specs: f.specs.split('\n').map((s) => s.trim()).filter(Boolean), sizes: list(f.sizes), colors: list(f.colors), origin: f.origin.trim() || 'India', maker: f.maker.trim(),
       active: form.active.checked, featured: form.featured.checked, returnable: form.returnable.checked, images: draftImages.filter(Boolean) };
     try { await A.saveProduct(p); await loadAll(); close(); toast(f.pid ? 'Product saved' : 'Product published'); products(); } catch (x) { err.textContent = x.message; }
@@ -252,14 +255,13 @@
       <h3 style="font-size:1rem;margin-top:20px">History</h3><ol class="timeline">${(o.timeline || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>`);
   }
 
-  /* ---- printable combined 4x6 Shipping Label + Tax Invoice (Meesho/Blue Dart format) ---- */
+  /* ---- printable combined Shipping Label + Tax Invoice (safe margins + auto-height border) ---- */
   const win = (title, css, html) => {
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to download/print labels');
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0;background:#f4f4f4}${css}.bar{text-align:center;padding:10px;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:0;z-index:10}@media print{body{background:#fff}.bar{display:none}}</style></head><body><div class="bar"><button onclick="print()" style="padding:9px 20px;font-weight:700;cursor:pointer;background:#111;color:#fff;border:0;border-radius:4px">Print / Save All Labels as PDF</button></div>${html}</body></html>`);
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0;padding:12px;background:#f4f4f4}${css}.bar{text-align:center;padding:10px;background:#fff;border-bottom:1px solid #ddd;margin-bottom:12px}@media print{body{background:#fff;padding:0}.bar{display:none}}</style></head><body><div class="bar"><button onclick="print()" style="padding:9px 20px;font-weight:700;cursor:pointer;background:#111;color:#fff;border:0;border-radius:4px">Print / Save All Labels as PDF</button></div>${html}</body></html>`);
     w.document.close();
   };
 
-  // Pure SVG Code128B crisp vector barcode generator
   const C128 = ['11011001100','11001101100','11001100110','10010011000','10010001100','10001001100','10011001000','10011000100','10001100100','11001001000','11001000100','11000100100','10110011100','10011011100','10011001110','10111001100','10011101100','10011100110','11001110010','11001011100','11001001110','11011100100','11001110100','11101101110','11101001100','11100101100','11100100110','11101100100','11100110100','11100110010','11011011000','11011000110','11000110110','10100011000','10001011000','10001000110','10110001000','10001101000','10001100010','11010001000','11000101000','11000100010','10110111000','10110001110','10001101110','10111011000','10111000110','10001110110','11101110110','11010001110','11000101110','11011101000','11011100010','11011101110','11101011000','11101000110','11100010110','11101101000','11101100010','11100011010','11101111010','11001000010','11110001010','10100110000','10100001100','10010110000','10010000110','10000101100','10000100110','10110010000','10110000100','10011010000','10011000010','10000110100','10000110010','11000010010','11001010000','11110111010','11000010100','10001111010','10100111100','10010111100','10010011110','10111100100','10011110100','10011110010','11110100100','11110010100','11110010010','11011011110','11011110110','11110110110','10101111000','10100011110','10001011110','10111101000','10111100010','11110101000','11110100010','10111011110','10111101110','11101011110','11110101110','11010000100','11010010000','11010011100','1100011101011'];
   function barcodeSvg(text) {
     const raw = String(text || 'LUUMIYA').replace(/[^\x20-\x7E]/g, '');
@@ -274,14 +276,14 @@
     const bits = codes.map((c) => C128[c] || C128[0]).join('');
     let rects = '';
     for (let i = 0; i < bits.length; i++) {
-      if (bits[i] === '1') rects += `<rect x="${i}" y="0" width="1" height="34" fill="#000"/>`;
+      if (bits[i] === '1') rects += `<rect x="${i}" y="0" width="1" height="32" fill="#000"/>`;
     }
-    return `<svg viewBox="0 0 ${bits.length} 34" preserveAspectRatio="none" style="width:100%;height:34px;display:block">${rects}</svg>`;
+    return `<svg viewBox="0 0 ${bits.length} 32" preserveAspectRatio="none" style="width:100%;height:32px;display:block">${rects}</svg>`;
   }
 
   function qrImgHtml(payload) {
     const url = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=0&data=' + encodeURIComponent(payload);
-    return `<img src="${url}" alt="QR" style="width:66px;height:66px;display:block;border:1px solid #000" onerror="this.style.display='none'">`;
+    return `<img src="${url}" alt="QR" style="width:62px;height:62px;display:block;border:1px solid #000" onerror="this.style.display='none'">`;
   }
 
   const addrLines = (o) => { const a = o.address; return `${esc(a.house)}, ${esc(a.street)}${a.landmark ? '<br>' + esc(a.landmark) : ''}<br>${esc(a.city)}, ${esc(a.state)}, ${esc(a.pincode)}`; };
@@ -424,42 +426,44 @@
     </div>`;
   };
 
+  // Safe top & side margins + auto height so border ends right where label content ends (rest of page stays blank)
   const labelCss = `
-    @page{size:4in 6in;margin:0}
-    .lb{width:4in;min-height:6in;background:#fff;border:1.5px solid #000;margin:8px auto;page-break-after:always;font-size:7.5px;line-height:1.22;display:flex;flex-direction:column}
-    @media print{.lb{margin:0;height:6in}}
+    @page{size:4in 6in;margin:4mm 4mm 6mm 4mm}
+    .lb{width:calc(4in - 8mm);height:auto;background:#fff;border:1.5px solid #000;margin:0 auto 14px auto;page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid;font-size:7.3px;line-height:1.2;display:block}
+    .lb:last-child{page-break-after:auto;break-after:auto}
+    @media print{.lb{margin:0 auto}}
     .top-grid{display:flex;border-bottom:1.5px solid #000}
     .left-col{width:44%;border-right:1.5px solid #000;display:flex;flex-direction:column}
     .right-col{width:56%;display:flex;flex-direction:column;justify-content:space-between}
     .cust-box{padding:4px 5px;border-bottom:1px solid #000}
-    .lbl-sm{font-weight:700;font-size:7px;margin-bottom:2px}
-    .cust-name{font-weight:700;font-size:8.5px;margin-bottom:1px}
-    .addr-txt{font-size:7.2px}
+    .lbl-sm{font-weight:700;font-size:6.8px;margin-bottom:2px}
+    .cust-name{font-weight:700;font-size:8.2px;margin-bottom:1px}
+    .addr-txt{font-size:7px}
     .ret-box{padding:4px 5px;flex:1}
-    .ret-txt{font-size:6.4px;line-height:1.18}
-    .pay-banner{background:#000;color:#fff;font-weight:700;font-size:8.5px;padding:3px 5px;letter-spacing:.2px}
+    .ret-txt{font-size:6.2px;line-height:1.16}
+    .pay-banner{background:#000;color:#fff;font-weight:700;font-size:8.2px;padding:3px 5px;letter-spacing:.2px}
     .cour-row{display:flex;justify-content:space-between;padding:4px 5px 2px;gap:4px}
-    .cour-line{font-size:10px;display:flex;align-items:center;gap:3px;flex-wrap:wrap}
-    .pk-badge{background:#000;color:#fff;font-size:7px;padding:1px 3px;font-weight:700}
-    .dt-box{border:1px solid #000;padding:0 3px;font-size:8.5px;font-weight:700}
-    .route-code{font-size:9px;font-weight:700;margin-top:2px}
-    .hub-codes{margin-top:4px;font-size:8.5px;line-height:1.25}
+    .cour-line{font-size:9.5px;display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+    .pk-badge{background:#000;color:#fff;font-size:6.8px;padding:1px 3px;font-weight:700}
+    .dt-box{border:1px solid #000;padding:0 3px;font-size:8px;font-weight:700}
+    .route-code{font-size:8.5px;font-weight:700;margin-top:2px}
+    .hub-codes{margin-top:3px;font-size:8px;line-height:1.22}
     .awb-wrap{padding:2px 6px 4px;text-align:center}
-    .awb-num{font-size:8.5px;font-weight:700;letter-spacing:.6px;margin-bottom:2px}
+    .awb-num{font-size:8.2px;font-weight:700;letter-spacing:.5px;margin-bottom:2px}
     .prod-sec{border-bottom:1.5px solid #000;padding:3px 5px}
-    .sec-hd{font-weight:700;font-size:8px;margin-bottom:2px}
+    .sec-hd{font-weight:700;font-size:7.6px;margin-bottom:2px}
     .ptbl,.itbl,.meta-sub{width:100%;border-collapse:collapse}
-    .ptbl th,.ptbl td{text-align:left;padding:1px 2px;font-size:7px}
-    .inv-bar{display:flex;justify-content:space-between;padding:2px 5px;border-bottom:1px solid #000;font-size:7.5px;background:#f7f7f7}
-    .inv-meta{display:flex;border-bottom:1px solid #000;font-size:6.5px}
+    .ptbl th,.ptbl td{text-align:left;padding:1px 2px;font-size:6.8px}
+    .inv-bar{display:flex;justify-content:space-between;padding:2px 5px;border-bottom:1px solid #000;font-size:7.2px;background:#f7f7f7}
+    .inv-meta{display:flex;border-bottom:1px solid #000;font-size:6.3px}
     .bill-to{width:43%;padding:3px 5px;border-right:1px solid #000}
     .sold-by{width:57%;padding:3px 5px}
-    .meta-sub{margin-top:3px}
-    .meta-sub th,.meta-sub td{text-align:left;padding:1px 2px 0 0;font-size:6px}
-    .itbl th,.itbl td{border-bottom:1px solid #000;padding:2px 3px;text-align:left;font-size:6.4px;vertical-align:top}
+    .meta-sub{margin-top:2px}
+    .meta-sub th,.meta-sub td{text-align:left;padding:1px 2px 0 0;font-size:5.8px}
+    .itbl th,.itbl td{border-bottom:1px solid #000;padding:2px 2.5px;text-align:left;font-size:6.2px;vertical-align:top}
     .itbl th{font-weight:700;background:#fafafa}
     .tot-row td{border-bottom:1px solid #000}
-    .foot-note{padding:3px 5px;font-size:5.8px;line-height:1.18;color:#222;margin-top:auto}
+    .foot-note{padding:3px 5px;font-size:5.6px;line-height:1.16;color:#222}
   `;
   const printLabels = (ids) => { const os = ids.map(getOrder).filter(Boolean); if (os.length) win('LUUMIYA Labels (' + os.length + ')', labelCss, os.map(labelHtml).join('')); };
 
@@ -509,13 +513,10 @@
       if (type === 'RETURNS' && !isRet) return;
       const factor = isRet ? 0 : 1;
       const delStatus = isRet ? 'Returned' : (o.status === 'Delivered' ? 'Delivered' : o.status);
-      const itemTotalSum = Math.max(0.01, o.items.reduce((s, x) => s + r2(x.unitPrice * x.qty), 0));
       const totalChg = r2((o.shipping || 0) + (o.codFee || 0));
 
       o.items.forEach((i, idx) => {
         const lineGross = r2(i.unitPrice * i.qty);
-        // Allocate order shipping proportionally (or on first item if single item) so shipping stays in a column, never a separate row
-        const share = idx === o.items.length - 1 ? 1 : (lineGross / itemTotalSum);
         const shipTaxable = idx === 0 ? r2(o.shipTaxable || 0) : 0;
         const shipCgst = idx === 0 ? r2(o.shipCgst || 0) : 0;
         const shipSgst = idx === 0 ? r2(o.shipSgst || 0) : 0;
@@ -581,11 +582,8 @@
   function gstExport() {
     const rows = gstRows(); if (!rows.length) return toast('No records in this period');
     const wb = XLSX.utils.book_new();
-
-    // Sheet 1: Order Line Items (with Shipping column + Delivery Status + Net Final Taxable Value)
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Order Line Items');
 
-    // Sheet 2: State-wise Summary
     const stMap = {};
     rows.forEach((r) => {
       const st = (r['Place of supply'] || 'Unknown').trim();
@@ -620,10 +618,8 @@
       x['Net Total Tax (₹)'] += r['Net Final CGST (₹)'] + r['Net Final SGST (₹)'] + r['Net Final IGST (₹)'];
       x['Net Final Invoice Value (₹)'] += r['Net Final Invoice Value (₹)'];
     });
-    const stateSheetRows = Object.values(stMap).map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r2(v) : v])));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stateSheetRows), 'State-wise Summary');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.values(stMap).map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r2(v) : v])))), 'State-wise Summary');
 
-    // Sheet 3: HSN-wise Summary
     const hsnMap = {};
     rows.forEach((r) => {
       const key = (r.HSN || 'NA') + '|' + r['GST rate %'];
@@ -657,8 +653,7 @@
       x['Net Total Tax (₹)'] += r['Net Final CGST (₹)'] + r['Net Final SGST (₹)'] + r['Net Final IGST (₹)'];
       x['Net Final Invoice Value (₹)'] += r['Net Final Invoice Value (₹)'];
     });
-    const hsnSheetRows = Object.values(hsnMap).map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r2(v) : v])));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hsnSheetRows), 'HSN-wise Summary');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.values(hsnMap).map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r2(v) : v])))), 'HSN-wise Summary');
 
     const tag = $('#gm').value || ($('#gf').value ? $('#gf').value + '_to_' + ($('#gt').value || 'now') : 'All');
     XLSX.writeFile(wb, 'LUUMIYA_GST_' + tag + '.xlsx');
