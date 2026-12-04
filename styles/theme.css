@@ -108,15 +108,15 @@ textarea{min-height:110px;resize:vertical}
 .story{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
 .story .frame{aspect-ratio:4/5;border-radius:999px 999px 6px 6px;background:radial-gradient(circle at 50% 28%,#F5E7C8,#C7A46A 40%,#43264F 100%);display:grid;place-items:center;max-width:400px;margin:0 auto;width:100%}
 
-/* product grid + cards */
+/* product grid + cards (fit-to-frame) */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:26px 20px}
 .pcard{display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--ink)}
-.pcard .img{position:relative;aspect-ratio:4/5;background:var(--sand);border-radius:var(--r);overflow:hidden}
-.pcard .img img,.pcard .img svg{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
-.pcard:hover .img img,.pcard:hover .img svg{transform:scale(1.04)}
+.pcard .img{position:relative;aspect-ratio:1/1;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;padding:6px}
+.pcard .img img,.pcard .img svg{width:100%;height:100%;object-fit:contain;display:block;transition:transform .4s}
+.pcard:hover .img img,.pcard:hover .img svg{transform:scale(1.03)}
 .pcard h3{font:700 1.02rem/1.4 var(--display);color:var(--ink);margin:0;overflow:visible}
 .pcard .cat{font-size:.82rem;line-height:1.35;color:var(--muted)}
-.tag{position:absolute;top:10px;left:10px;background:var(--ink);color:#fff;font-size:.76rem;line-height:1.2;font-weight:700;padding:4px 10px;border-radius:99px}
+.tag{position:absolute;top:10px;left:10px;background:var(--ink);color:#fff;font-size:.76rem;line-height:1.2;font-weight:700;padding:4px 10px;border-radius:99px;z-index:2}
 .tag.out{background:var(--muted)}
 .price{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;line-height:1.35}
 .price b{font-size:1.15rem;font-weight:700}
@@ -139,12 +139,12 @@ textarea{min-height:110px;resize:vertical}
 
 /* product page */
 .pdp{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;padding:40px 0 64px}
-.gallery .main{aspect-ratio:4/5;border-radius:999px 999px 8px 8px;overflow:hidden;background:var(--sand);border:1px solid var(--line)}
-.gallery .main img,.gallery .main svg{width:100%;height:100%;object-fit:cover;display:block}
+.gallery .main{aspect-ratio:1/1;border-radius:16px;overflow:hidden;background:#fff;border:1px solid var(--line);padding:12px}
+.gallery .main img,.gallery .main svg{width:100%;height:100%;object-fit:contain;display:block}
 .thumbs{display:flex;gap:10px;margin-top:12px}
-.thumbs button{width:68px;height:84px;padding:0;border:2px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;background:#fff}
+.thumbs button{width:72px;height:72px;padding:4px;border:2px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;background:#fff}
 .thumbs button[aria-current="true"]{border-color:var(--plum)}
-.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs img{width:100%;height:100%;object-fit:contain}
 .pdp h1{font-size:clamp(1.75rem,3vw,2.5rem)}
 .pdp .price b{font-size:1.7rem}
 .opt{margin:20px 0}
@@ -180,8 +180,8 @@ details.acc ul{margin:0;padding-left:18px}
 .panel h2,.panel h3{margin-top:0}
 .cart-line{display:grid;grid-template-columns:84px 1fr auto;gap:16px;padding:18px 0;border-bottom:1px solid var(--line);align-items:center}
 .cart-line:first-child{padding-top:0}
-.cart-line .t{width:84px;height:104px;border-radius:var(--r);overflow:hidden;background:var(--sand)}
-.cart-line .t img,.cart-line .t svg{width:100%;height:100%;object-fit:cover}
+.cart-line .t{width:84px;height:84px;border-radius:var(--r);overflow:hidden;background:#fff;border:1px solid var(--line);padding:4px}
+.cart-line .t img,.cart-line .t svg{width:100%;height:100%;object-fit:contain}
 .cart-line h3{font:700 1rem/1.4 var(--display);margin:0 0 4px}
 .cart-line .meta{font-size:.85rem;line-height:1.45;color:var(--muted)}
 .cart-line .end{text-align:right}
@@ -277,7 +277,7 @@ details.acc ul{margin:0;padding-left:18px}
   .form-grid{grid-template-columns:1fr}
   .assure{grid-template-columns:1fr}
   .cart-line{grid-template-columns:68px 1fr}
-  .cart-line .t{width:68px;height:84px}
+  .cart-line .t{width:68px;height:68px}
   .cart-line .end{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;text-align:left}
   .prose.card{padding:26px 20px}
   .fgrid{grid-template-columns:1fr}
