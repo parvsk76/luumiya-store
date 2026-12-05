@@ -2,14 +2,23 @@
    Mode 'local'    : sab kuch browser localStorage me (Demo). Customer ke orders admin ko nahi dikhenge jab tak alag browser ho.
    Mode 'firebase' : Firestore + Firebase Auth (CONFIG.FIREBASE set hone par). Real store ke liye yahi use karein. */
 const Store = (() => {
-  const MODE = (CONFIG.FIREBASE && CONFIG.FIREBASE.projectId) ? 'firebase' : 'local';
+  const MODE = (window.CONFIG && CONFIG.FIREBASE && CONFIG.FIREBASE.projectId) ? 'firebase' : 'local';
+  const BASE_SETTINGS = (typeof DEFAULT_SETTINGS === 'object' && DEFAULT_SETTINGS) ? DEFAULT_SETTINGS : {
+    freeShipAbove: 999,
+    shippingFee: 79,
+    codEnabled: true,
+    codFee: 49,
+    codMax: 5000,
+    returnDays: 7,
+    announcement: ''
+  };
   const LKEY = 'luumiya_v2', CKEY = 'luumiya_cart_v2', AKEY = 'luumiya_admin_hash', SKEY = 'luumiya_admin_session';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (n) => Math.round(n * 100) / 100;
   const hasSeed = Array.isArray(window.SEED_PRODUCTS) && window.SEED_PRODUCTS.length > 0;
   const cache = {
     products: MODE === 'firebase' ? [] : (hasSeed ? clone(window.SEED_PRODUCTS) : []),
-    settings: clone(DEFAULT_SETTINGS)
+    settings: clone(BASE_SETTINGS)
   };
   let ldb = null, fb = null, ready = null, authReady = null;
   const loadedScripts = new Set();
@@ -81,7 +90,7 @@ const Store = (() => {
       if (MODE === 'local') {
         ldb = localLoad();
         cache.products = ldb.products;
-        cache.settings = { ...clone(DEFAULT_SETTINGS), ...ldb.settings };
+        cache.settings = { ...clone(BASE_SETTINGS), ...ldb.settings };
         return;
       }
       const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
@@ -109,15 +118,11 @@ const Store = (() => {
             fb.db.collection('products').get(),
             fb.db.collection('settings').doc('main').get()
           ]);
-          if (!ps.empty) {
-            cache.products = ps.docs
-              .map((d) => ({ id: d.id, ...d.data() }))
-              .filter((p) => p.active !== false);
-          } else {
-            cache.products = [];
-          }
+          cache.products = !ps.empty
+            ? ps.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.active !== false)
+            : [];
           if (ss.exists) {
-            cache.settings = { ...clone(DEFAULT_SETTINGS), ...ss.data() };
+            cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
           }
           window.dispatchEvent(new Event('store:updated'));
         } catch (e) {
@@ -398,7 +403,7 @@ const Store = (() => {
     async allProducts() {
       await init();
       if (MODE === 'local') return ldb.products;
-      const s = await fb.db.collection('products').get(); cache.products = s.docs.map((d) => d.data()); return cache.products;
+      const s = await fb.db.collection('products').get(); cache.products = s.docs.map((d) => ({ id: d.id, ...d.data() })); return cache.products;
     },
     async saveProduct(p) {
       await init();
