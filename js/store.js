@@ -111,15 +111,15 @@ const Store = (() => {
         fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
       }
 
-      const syncRemote = async () => {
+     const syncRemote = async () => {
         try {
           if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
           const [ps, ss] = await Promise.all([
-            fb.db.collection('products').get(),
+            fb.db.collection('products').where('active', '==', true).get(),
             fb.db.collection('settings').doc('main').get()
           ]);
           cache.products = !ps.empty
-            ? ps.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.active !== false)
+            ? ps.docs.map((d) => ({ id: d.id, ...d.data() }))
             : [];
           if (ss.exists) {
             cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
@@ -127,7 +127,6 @@ const Store = (() => {
           window.dispatchEvent(new Event('store:updated'));
         } catch (e) {
           console.error('Firestore sync error:', e);
-          if (hasSeed && !cache.products.length) cache.products = clone(window.SEED_PRODUCTS);
         }
       };
 
