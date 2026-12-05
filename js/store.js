@@ -6,8 +6,12 @@ const Store = (() => {
   const LKEY = 'luumiya_v2', CKEY = 'luumiya_cart_v2', AKEY = 'luumiya_admin_hash', SKEY = 'luumiya_admin_session';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (n) => Math.round(n * 100) / 100;
-  const cache = { products: [], settings: clone(DEFAULT_SETTINGS) };
-  let ldb = null, fb = null, ready = null;
+  const cache = {
+    products: Array.isArray(window.SEED_PRODUCTS) ? clone(window.SEED_PRODUCTS) : [],
+    settings: clone(DEFAULT_SETTINGS)
+  };
+  let ldb = null, fb = null, ready = null, authReady = null;
+  const loadedScripts = new Set();
 
   /* ---------- helpers ---------- */
   async function sha256(s) {
@@ -16,10 +20,17 @@ const Store = (() => {
       return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
     } catch (_) { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return 'x' + h; }
   }
-  const loadScript = (src) => new Promise((res, rej) => {
-    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Failed to load ' + src));
-    document.head.appendChild(s);
-  });
+  const loadScript = (src) => {
+    if (loadedScripts.has(src)) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => { loadedScripts.add(src); res(); };
+      s.onerror = () => rej(new Error('Failed to load ' + src));
+      document.head.appendChild(s);
+    });
+  };
   function localLoad() {
     try {
       const raw = JSON.parse(localStorage.getItem(LKEY) || 'null');
@@ -47,6 +58,21 @@ const Store = (() => {
     return (e && e.message) || 'Authentication failed. Please try again.';
   };
 
+  /* ---------- lazy auth loader (avoids 93KB auth iframe on home/shop) ---------- */
+  async function ensureAuth() {
+    if (MODE === 'local') return;
+    await init();
+    if (authReady) return authReady;
+    authReady = (async () => {
+      const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
+      await loadScript(base + 'firebase-auth-compat.js');
+      fb.auth = firebase.auth();
+      fb.user = await new Promise((res) => { const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); }); });
+      fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
+    })();
+    return authReady;
+  }
+
   /* ---------- init ---------- */
   function init() {
     if (ready) return ready;
@@ -58,18 +84,32 @@ const Store = (() => {
         return;
       }
       const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
-      await loadScript(base + 'firebase-app-compat.js');
-      await Promise.all([loadScript(base + 'firebase-firestore-compat.js'), loadScript(base + 'firebase-auth-compat.js')]);
-      firebase.initializeApp(CONFIG.FIREBASE);
-      fb = { db: firebase.firestore(), auth: firebase.auth(), user: null };
-      fb.user = await new Promise((res) => { const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); }); });
-      fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
+      const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
+      const needsAuthNow = ['account', 'cart', 'admin'].includes(page) || /account|cart|admin/i.test(location.pathname);
+
+      const scripts = [
+        loadScript(base + 'firebase-app-compat.js'),
+        loadScript(base + 'firebase-firestore-compat.js')
+      ];
+      if (needsAuthNow) scripts.push(loadScript(base + 'firebase-auth-compat.js'));
+      await Promise.all(scripts);
+
+      if (!firebase.apps.length) firebase.initializeApp(CONFIG.FIREBASE);
+      fb = { db: firebase.firestore(), auth: null, user: null };
+
+      if (needsAuthNow) {
+        fb.auth = firebase.auth();
+        authReady = Promise.resolve();
+        fb.user = await new Promise((res) => { const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); }); });
+        fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
+      }
+
       try {
         const [ps, ss] = await Promise.all([
           fb.db.collection('products').where('active', '==', true).get(),
           fb.db.collection('settings').doc('main').get()
         ]);
-        cache.products = ps.docs.map((d) => d.data());
+        if (!ps.empty) cache.products = ps.docs.map((d) => d.data());
         if (ss.exists) cache.settings = { ...clone(DEFAULT_SETTINGS), ...ss.data() };
       } catch (e) { console.error('Firestore read failed', e); }
     })();
@@ -136,7 +176,7 @@ const Store = (() => {
       try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch (_) { return null; }
     },
     async signInWithEmail(email, password) {
-      await init();
+      await ensureAuth();
       const em = String(email || '').trim();
       if (MODE === 'firebase') {
         try {
@@ -150,7 +190,7 @@ const Store = (() => {
       window.dispatchEvent(new Event('auth:change'));
     },
     async signUpWithEmail(email, password, name) {
-      await init();
+      await ensureAuth();
       const em = String(email || '').trim();
       const nm = String(name || '').trim() || em.split('@')[0];
       if (MODE === 'firebase') {
@@ -168,7 +208,7 @@ const Store = (() => {
       window.dispatchEvent(new Event('auth:change'));
     },
     async resetPassword(email) {
-      await init();
+      await ensureAuth();
       const em = String(email || '').trim();
       if (MODE === 'firebase') {
         try { await fb.auth.sendPasswordResetEmail(em); return; }
@@ -176,7 +216,7 @@ const Store = (() => {
       }
     },
     async signIn() {
-      await init();
+      await ensureAuth();
       if (MODE === 'firebase') {
         const provider = new firebase.auth.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
         try { await fb.auth.signInWithPopup(provider); }
@@ -194,12 +234,12 @@ const Store = (() => {
       window.dispatchEvent(new Event('auth:change'));
     },
     async signOut() {
-      await init();
-      if (MODE === 'firebase') await fb.auth.signOut(); else { localStorage.removeItem(DKEY); window.dispatchEvent(new Event('auth:change')); }
+      await ensureAuth();
+      if (MODE === 'firebase' && fb.auth) await fb.auth.signOut(); else { localStorage.removeItem(DKEY); window.dispatchEvent(new Event('auth:change')); }
     }
   };
   async function listMyOrders() {
-    await init(); const u = Auth.user(); if (!u) return [];
+    await ensureAuth(); const u = Auth.user(); if (!u) return [];
     if (MODE === 'local') return ldb.orders.filter((o) => o.uid === u.uid);
     const s = await fb.db.collection('orders').where('uid', '==', u.uid).get();
     return s.docs.map((d) => d.data()).sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -207,7 +247,7 @@ const Store = (() => {
 
   /* ---------- orders (customer side) ---------- */
   async function placeOrder(address, paymentMode, paymentRef) {
-    await init();
+    await ensureAuth();
     const s = settings(), lines = cart.lines(), user = Auth.user();
     if (!user) throw new Error('Please sign in to place your order.');
     if (!lines.length) throw new Error('Your bag is empty.');
@@ -325,7 +365,7 @@ const Store = (() => {
     async hasLocalPassword() { return !!localStorage.getItem(AKEY); },
     async setLocalPassword(pw) { localStorage.setItem(AKEY, await sha256(pw)); sessionStorage.setItem(SKEY, '1'); },
     async login(a, b) {
-      await init();
+      await ensureAuth();
       if (MODE === 'firebase') {
         if (a === 'google') await Auth.signIn(); else await fb.auth.signInWithEmailAndPassword(a, b);
         if (!(await Admin.isAuthed())) { await fb.auth.signOut(); throw new Error('This account is not the store admin.'); }
@@ -334,9 +374,9 @@ const Store = (() => {
       if ((await sha256(a)) === localStorage.getItem(AKEY)) { sessionStorage.setItem(SKEY, '1'); return true; }
       throw new Error('Wrong password');
     },
-    async logout() { sessionStorage.removeItem(SKEY); if (fb) await fb.auth.signOut(); },
+    async logout() { sessionStorage.removeItem(SKEY); if (fb && fb.auth) await fb.auth.signOut(); },
     async isAuthed() {
-      await init();
+      await ensureAuth();
       if (MODE === 'firebase') { const u = fb.user; return !!u && String(u.email || '').toLowerCase() === String(CONFIG.ADMIN_EMAIL).toLowerCase(); }
       return sessionStorage.getItem(SKEY) === '1';
     },
