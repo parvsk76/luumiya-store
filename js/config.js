@@ -19,7 +19,7 @@ window.CONFIG = {
 
   /* Payments: Razorpay ka live checkout sirf tab chalega jab WORKER_URL set ho
      (worker/razorpay-worker.js deploy karke URL yahan daalein). Warna sirf COD dikhega. */
-  RAZORPAY_KEY_ID: 'rzp_test_U80APS7oRJj1rc', // rzp_test_xxx ya rzp_live_xxx  (key_secret kabhi yahan nahi)
+  RAZORPAY_KEY_ID: 'rzp_test_U8JicOlYqqIj8k', // rzp_test_xxx ya rzp_live_xxx  (key_secret kabhi yahan nahi)
   WORKER_URL: 'https://luumiya-store-pay.parvsk76.workers.dev',
 
   /* Shared database (customer orders admin ko dikhane ke liye zaroori).
