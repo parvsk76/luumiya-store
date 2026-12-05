@@ -74,16 +74,16 @@ textarea{min-height:110px;resize:vertical}
 .hero h1{color:#fff;max-width:14ch;margin-bottom:.4em}
 .hero p.lead{font-size:1.12rem;line-height:1.65;color:#E4D8EB;max-width:48ch}
 .cta{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 54px}
-.arches{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:end}
-.arch{display:flex;flex-direction:column;justify-content:flex-end;padding:18px 14px 20px;text-decoration:none;color:#fff;border-radius:999px 999px 0 0;min-height:260px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.18);border-bottom:0;transition:transform .25s}
-.arch:nth-child(1){min-height:300px;background:linear-gradient(180deg,rgba(235,217,222,.25),rgba(235,217,222,.55) 40%,#D9B6BE)}
-.arch:nth-child(2){min-height:360px;background:linear-gradient(180deg,rgba(255,255,255,.1),#5A3468 55%,#43264F)}
-.arch:nth-child(3){min-height:260px;background:linear-gradient(180deg,rgba(199,164,106,.25),rgba(199,164,106,.6) 45%,#C7A46A)}
+.arches{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:end;min-height:360px}
+.arch{display:flex;flex-direction:column;justify-content:flex-end;padding:18px 14px 20px;text-decoration:none;color:#fff;border-radius:999px 999px 0 0;height:260px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.18);border-bottom:0;transition:transform .25s;contain:layout style}
+.arch:nth-child(1){height:300px;background:linear-gradient(180deg,rgba(235,217,222,.25),rgba(235,217,222,.55) 40%,#D9B6BE)}
+.arch:nth-child(2){height:360px;background:linear-gradient(180deg,rgba(255,255,255,.1),#5A3468 55%,#43264F)}
+.arch:nth-child(3){height:260px;background:linear-gradient(180deg,rgba(199,164,106,.25),rgba(199,164,106,.6) 45%,#C7A46A)}
 .arch:hover{transform:translateY(-6px);color:#fff}
 .arch:nth-child(1),.arch:nth-child(3){color:var(--ink)}
 .arch:nth-child(1):hover,.arch:nth-child(3):hover{color:var(--ink)}
-.arch strong{font:700 1.2rem/1.25 var(--display);display:block;margin-bottom:2px}
-.arch span{font-size:.84rem;line-height:1.35;opacity:.88}
+.arch strong{font:700 1.2rem/1.25 var(--display);display:block;margin-bottom:2px;min-height:1.25em}
+.arch span{font-size:.84rem;line-height:1.35;opacity:.88;display:block;min-height:1.35em;white-space:nowrap}
 .arch::before{content:"";position:absolute;top:22px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:currentColor;opacity:.75;box-shadow:0 0 22px 6px rgba(255,255,255,.5)}
 
 /* sections */
