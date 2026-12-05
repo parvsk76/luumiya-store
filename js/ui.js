@@ -14,7 +14,7 @@ const UI = (() => {
     clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
-  /* Placeholder illustration used until real photos are uploaded */
+  /* Product image / fallback illustration */
   function art(p, idx = 0) {
     if (p.images && p.images[idx]) return `<img src="${esc(p.images[idx])}" alt="${esc(p.title)}${idx ? ' (view ' + (idx + 1) + ')' : ''}" loading="lazy" decoding="async">`;
     const c = p.category, t = p.title || '';
@@ -77,52 +77,6 @@ const UI = (() => {
     if (desc) { const m = $('meta[name="description"]'); if (m) m.content = desc; }
   }
 
-  /* ----- Global Font Pairing (Outfit + DM Sans) ----- */
-  function applyGlobalFonts() {
-    if (!document.getElementById('luumiya-fonts-v4')) {
-      const p1 = document.createElement('link');
-      p1.rel = 'preconnect';
-      p1.href = 'https://fonts.googleapis.com';
-
-      const p2 = document.createElement('link');
-      p2.rel = 'preconnect';
-      p2.href = 'https://fonts.gstatic.com';
-      p2.crossOrigin = 'anonymous';
-
-      const link = document.createElement('link');
-      link.id = 'luumiya-fonts-v4';
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap';
-      document.head.append(p1, p2, link);
-    }
-
-    if (!document.getElementById('luumiya-style-v4')) {
-      const style = document.createElement('style');
-      style.id = 'luumiya-style-v4';
-      style.textContent = `
-        :root {
-          --display: "Outfit", "DM Sans", system-ui, -apple-system, sans-serif !important;
-          --text: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
-        }
-        body, button, input, select, textarea, label, a, p, span, li, div {
-          font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
-        }
-        h1, h2, h3, h4, .brand, .brand b, .arch strong, .pcard h3 {
-          font-family: "Outfit", "DM Sans", system-ui, sans-serif !important;
-          line-height: 1.28 !important;
-          letter-spacing: -0.015em !important;
-          overflow: visible !important;
-        }
-        .brand b {
-          font-weight: 800 !important;
-          letter-spacing: 0.08em !important;
-          font-size: 1.35rem !important;
-        }
-      `;
-      document.head.appendChild(style);
-    }
-  }
-
   /* ----- Consent + AdSense ----- */
   const CK = 'luumiya_consent';
   const getConsent = () => { try { return localStorage.getItem(CK); } catch (_) { return null; } };
@@ -155,7 +109,6 @@ const UI = (() => {
 
   function boot() {
     UI.root = document.body.dataset.root || '';
-    applyGlobalFonts();
     fillConfig(); refreshBag();
     if (CONFIG.ADSENSE_CLIENT && !document.querySelector('meta[name="google-adsense-account"]')) { const m = document.createElement('meta'); m.name = 'google-adsense-account'; m.content = CONFIG.ADSENSE_CLIENT; document.head.appendChild(m); }
     window.addEventListener('cart:change', refreshBag);
