@@ -25,7 +25,13 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="shortcut icon" href="/favicon-96x96.png" type="image/png">
 <link rel="apple-touch-icon" sizes="96x96" href="/favicon-96x96.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap"></noscript>
+
 <link rel="stylesheet" href="styles/theme.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"LUUMIYA","legalName":"Vaani Trading","url":"https://luumiya.com/","logo":{"@type":"ImageObject","url":"https://luumiya.com/favicon-96x96.png","width":96,"height":96},"email":"vaniparveenhindi@gmail.com","areaServed":"IN","address":{"@type":"PostalAddress","addressLocality":"Hansi","addressRegion":"Haryana","addressCountry":"IN"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"LUUMIYA","url":"https://luumiya.com/","potentialAction":{"@type":"SearchAction","target":"https://luumiya.com/shop.html?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
@@ -93,15 +99,15 @@
     <div class="cta"><a class="btn gold" href="shop.html">Shop the collection</a><a class="btn light" href="guides.html">Read our guides</a></div></div>
   <div class="arches" aria-label="Shop by category">
     <a class="arch" href="shop.html?cat=Cosmetics">
-      <img src="images/products/LM-GLOW-1.jpg" alt="LUUMIYA daily skincare collection" loading="eager">
+      <img src="images/products/LM-GLOW-1.jpg" alt="LUUMIYA daily skincare collection" width="380" height="1000" loading="eager" decoding="async">
       <strong>Skincare</strong><span data-count="Cosmetics"></span>
     </a>
     <a class="arch" href="shop.html?cat=Garments">
-      <img src="images/products/LM-KURTA-1.jpg" alt="LUUMIYA breathable cotton garments" loading="eager">
+      <img src="images/products/LM-KURTA-1.jpg" alt="LUUMIYA breathable cotton garments" width="477" height="1000" loading="eager" fetchpriority="high" decoding="async">
       <strong>Garments</strong><span data-count="Garments"></span>
     </a>
     <a class="arch" href="shop.html?cat=Footwear">
-      <img src="images/products/LM-SLIDE-1.jpg" alt="LUUMIYA everyday comfortable footwear" loading="eager">
+      <img src="images/products/LM-SLIDE-1.jpg" alt="LUUMIYA everyday comfortable footwear" width="438" height="1000" loading="eager" decoding="async">
       <strong>Footwear</strong><span data-count="Footwear"></span>
     </a>
   </div></div></section>
@@ -115,7 +121,7 @@
   <div><h4>Cash on delivery</h4><p>Prefer to pay at the door? Cash on delivery is available on eligible orders.</p></div></div></div></section>
 <section class="section white"><div class="wrap story">
   <div class="frame">
-    <img src="images/products/LM-VC30-1.jpg" alt="LUUMIYA Vitamin C skincare bottle by Vaani Trading" loading="eager">
+    <img src="images/products/LM-VC30-1.jpg" alt="LUUMIYA Vitamin C skincare bottle by Vaani Trading" width="800" height="1000" loading="lazy" decoding="async">
   </div>
   <div><h2>Why we named it LUUMIYA</h2>
     <p>The name is built around light. We wanted a small brand that feels calm and clear: clean labels on skincare, breathable cotton on the hanger and shoes that are easy to live in.</p>
@@ -148,6 +154,10 @@
   </div>
   <div class="legal-line"><span>© 2026 Vaani Trading. All rights reserved. LUUMIYA is a brand of Vaani Trading.</span><span>Prices in INR, inclusive of GST. Pay by UPI, card, netbanking or cash on delivery.</span></div>
 </div></footer>
-<script src="js/config.js"></script><script src="js/seed-products.js"></script><script src="js/store.js"></script><script src="js/ui.js"></script><script src="js/shop.js"></script>
+<script src="js/config.js" defer></script>
+<script src="js/seed-products.js" defer></script>
+<script src="js/store.js" defer></script>
+<script src="js/ui.js" defer></script>
+<script src="js/shop.js" defer></script>
 </body>
 </html>
