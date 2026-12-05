@@ -1,7 +1,7 @@
 /* Starter catalogue. Admin panel se apne asli products + photos daalkar inhe delete kar dein.
    GST (Sept 2025 reform ke baad): apparel/footwear ≤ ₹2,500 per piece = 5%, uske upar 18%; cosmetics (HSN 3304) = 18%.
    Apne CA se HSN aur rate zaroor verify karwayein. */
-window.SEED_PRODUCTS = [
+window.SEED_PRODUCTS = [];
   { id:'LM-AV150', title:'Pure Aloe Vera Soothing Gel, 150 g', category:'Cosmetics', sku:'LM-COS-001', hsn:'3304', gst:18, mrp:499, price:349, stock:40, weight:180, featured:true, active:true,
     desc:'A cooling, lightweight gel for face and body. Aloe leaf juice and glycerin hydrate skin after sun, shaving or a long day outdoors. Absorbs without a sticky film, so it works under sunscreen or alone.',
     specs:['Net quantity: 150 g','Skin type: All','Key ingredients: Aloe barbadensis leaf juice, glycerin','Shelf life: 24 months from manufacture','Patch test before first use'],
