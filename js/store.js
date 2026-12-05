@@ -25,7 +25,7 @@ const Store = (() => {
     return new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = src;
-      s.async = true;
+      s.async = false;
       s.onload = () => { loadedScripts.add(src); res(); };
       s.onerror = () => rej(new Error('Failed to load ' + src));
       document.head.appendChild(s);
@@ -87,14 +87,11 @@ const Store = (() => {
       const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
       const needsAuthNow = ['account', 'cart', 'admin'].includes(page) || /account|cart|admin/i.test(location.pathname);
 
-      const scripts = [
-        loadScript(base + 'firebase-app-compat.js'),
-        loadScript(base + 'firebase-firestore-compat.js')
-      ];
-      if (needsAuthNow) scripts.push(loadScript(base + 'firebase-auth-compat.js'));
-      await Promise.all(scripts);
-
+      await loadScript(base + 'firebase-app-compat.js');
       if (!firebase.apps.length) firebase.initializeApp(CONFIG.FIREBASE);
+      await loadScript(base + 'firebase-firestore-compat.js');
+      if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
+
       fb = { db: firebase.firestore(), auth: null, user: null };
 
       if (needsAuthNow) {
@@ -106,6 +103,7 @@ const Store = (() => {
 
       const syncRemote = async () => {
         try {
+          if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
           const [ps, ss] = await Promise.all([
             fb.db.collection('products').where('active', '==', true).get(),
             fb.db.collection('settings').doc('main').get()
