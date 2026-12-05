@@ -165,20 +165,31 @@
     }
   };
 
+  let refreshCatalogView = null;
+
   const routes = {
     home() {
-      const all = Store.products();
-      const feat = all.filter((p) => p.featured).slice(0, 4);
-      const list = feat.length ? feat : all.slice(0, 4);
-      $('#featured').innerHTML = list.length ? list.map(card).join('') : '<div class="empty" style="grid-column:1/-1">Products are on their way. Please check back soon.</div>';
-      $$('[data-count]').forEach((el) => { el.textContent = all.filter((p) => p.category === el.dataset.count).length + ' products'; });
+      const renderHome = () => {
+        const all = Store.products();
+        const feat = all.filter((p) => p.featured).slice(0, 4);
+        const list = feat.length ? feat : all.slice(0, 4);
+        const featEl = $('#featured');
+        if (featEl) {
+          featEl.innerHTML = list.length ? list.map(card).join('') : '<div class="empty" style="grid-column:1/-1">Products are on their way. Please check back soon.</div>';
+        }
+        $$('[data-count]').forEach((el) => {
+          el.textContent = all.filter((p) => p.category === el.dataset.count).length + ' products';
+        });
+      };
+      refreshCatalogView = renderHome;
+      renderHome();
     },
 
     shop() {
-      const all = Store.products();
       const st = { cat: Store.categories().includes(qs.get('cat')) ? qs.get('cat') : 'All', q: qs.get('q') || '', sort: 'featured', stock: false };
       const chips = ['All', ...Store.categories()];
       const render = () => {
+        const all = Store.products();
         $('#chips').innerHTML = chips.map((c) => `<button class="chip" type="button" data-cat="${c}" aria-pressed="${st.cat === c}">${c}${c === 'All' ? '' : ' (' + all.filter((p) => p.category === c).length + ')'}</button>`).join('');
         const q = st.q.toLowerCase().trim();
         let list = all.filter((p) => (st.cat === 'All' || p.category === st.cat) && (!st.stock || p.stock > 0) &&
@@ -192,6 +203,7 @@
         $('#resultCount').textContent = list.length + (list.length === 1 ? ' product' : ' products');
         UI.setMeta((st.cat === 'All' ? 'Shop' : st.cat) + ' | LUUMIYA', st.cat === 'All' ? null : INTRO[st.cat]);
       };
+      refreshCatalogView = render;
       $('#q').value = st.q;
       document.addEventListener('click', (e) => {
         const c = e.target.closest('[data-cat]'); if (c) { st.cat = c.dataset.cat; history.replaceState(null, '', st.cat === 'All' ? 'shop.html' : '?cat=' + st.cat); render(); }
@@ -204,69 +216,73 @@
     },
 
     product() {
-      const p = Store.product(qs.get('id') || '');
-      const box = $('#pdp');
-      if (!p) { box.innerHTML = '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; UI.setMeta('Product not found | LUUMIYA'); return; }
-      const sizes = p.sizes || [], colors = p.colors || [], imgs = (p.images || []).filter(Boolean);
-      const left = p.stock;
-      const stockBadge = left < 1 ? '<span class="badge bad">Sold out</span>' : left <= 5 ? `<span class="badge warn">Only ${left} left</span>` : '<span class="badge ok">In stock</span>';
-      const opt = (name, arr, label) => arr.length ? `<fieldset class="opt"><legend>${label}</legend><div class="opts">${arr.map((v, i) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${arr.length === 1 ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div></fieldset>` : '';
-      const retDays = Store.settings().returnDays;
-      box.innerHTML = `
-        <div class="gallery"><div class="main" id="mainImg">${art(p, 0)}</div>
-          ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((s, i) => `<button type="button" data-i="${i}" aria-label="View photo ${i + 1}" aria-current="${i === 0}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}</div>
-        <div>
-          <p class="crumbs"><a href="index.html">Home</a> / <a href="shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></p>
-          <h1>${esc(p.title)}</h1>
-          <div class="price"><b>${INR(p.price)}</b>${p.mrp > p.price ? `<s>${INR(p.mrp)}</s><span class="off">${pct(p)}% off</span>` : ''}</div>
-          <p class="small muted">MRP inclusive of all taxes (GST ${p.gst}%). ${stockBadge}</p>
-          <p>${esc(p.desc)}</p>
-          <form id="buyForm" novalidate>
-            ${opt('size', sizes, 'Size')}${opt('color', colors, 'Colour')}
-            <div class="opt"><div class="lbl">Quantity</div>
-              <div class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="${Math.max(1, left)}" value="1" aria-label="Quantity"><button type="button" data-q="1" aria-label="Increase quantity">+</button></div></div>
-            <p class="err" id="buyErr" role="alert"></p>
-            <div class="buy"><button class="btn gold" type="submit" data-act="add" ${left < 1 ? 'disabled' : ''}>Add to bag</button><button class="btn" type="submit" data-act="buy" ${left < 1 ? 'disabled' : ''}>Buy now</button></div>
-          </form>
-          <div class="assure"><div><b>${Store.settings().freeShipAbove ? 'Free shipping' : 'Shipping'}</b>above ${INR(Store.settings().freeShipAbove)}</div><div><b>${p.returnable ? retDays + '-day returns' : 'Hygiene sealed'}</b>${p.returnable ? 'Unused, with tags' : 'See return policy'}</div><div><b>Secure checkout</b>COD available</div></div>
-          <details class="acc" open><summary>Details</summary><div><ul>${(p.specs || []).map((v) => `<li>${esc(v)}</li>`).join('')}</ul></div></details>
-          <details class="acc"><summary>Product information</summary><div><table class="spec"><tbody>
-            <tr><th>SKU</th><td>${esc(p.sku)}</td></tr><tr><th>HSN code</th><td>${esc(p.hsn)}</td></tr>
-            <tr><th>Country of origin</th><td>${esc(p.origin || 'India')}</td></tr>
-            ${p.maker ? `<tr><th>Manufacturer / marketer</th><td>${esc(p.maker)}</td></tr>` : ''}
-            ${p.weight ? `<tr><th>Approx. shipping weight</th><td>${esc(p.weight)} g</td></tr>` : ''}</tbody></table></div></details>
-          <details class="acc"><summary>Shipping and returns</summary><div><p>Orders are dispatched within 1-3 business days. Delivery usually takes 3-7 business days across India.</p>
-            <p>${p.returnable ? `You can return or exchange this item within ${retDays} days of delivery if it is unused, unwashed and has its original tags.` : 'For hygiene reasons this item cannot be returned once opened, unless it arrives damaged, defective or incorrect.'} Read the full <a href="pages/refund-policy.html">Refund and Returns Policy</a>.</p></div></details>
-        </div>`;
-      UI.setMeta(p.title + ' | LUUMIYA', p.desc.slice(0, 155));
-      UI.jsonLd({
-        '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.desc, sku: p.sku,
-        brand: { '@type': 'Brand', name: 'LUUMIYA' },
-        ...(imgs.length && !imgs[0].startsWith('data:') ? { image: imgs.map((x) => (x.startsWith('/') ? CONFIG.SITE_URL + x : x)) } : {}),
-        offers: { '@type': 'Offer', priceCurrency: 'INR', price: p.price, availability: left > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: CONFIG.SITE_URL + '/product.html?id=' + encodeURIComponent(p.id), itemCondition: 'https://schema.org/NewCondition' }
-      });
-      const rel = Store.products().filter((x) => x.id !== p.id && x.category === p.category).slice(0, 4);
-      if (rel.length) { $('#related').hidden = false; $('#relGrid').innerHTML = rel.map(card).join(''); }
+      const renderProduct = () => {
+        const p = Store.product(qs.get('id') || '');
+        const box = $('#pdp');
+        if (!p) { box.innerHTML = '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; UI.setMeta('Product not found | LUUMIYA'); return; }
+        const sizes = p.sizes || [], colors = p.colors || [], imgs = (p.images || []).filter(Boolean);
+        const left = p.stock;
+        const stockBadge = left < 1 ? '<span class="badge bad">Sold out</span>' : left <= 5 ? `<span class="badge warn">Only ${left} left</span>` : '<span class="badge ok">In stock</span>';
+        const opt = (name, arr, label) => arr.length ? `<fieldset class="opt"><legend>${label}</legend><div class="opts">${arr.map((v, i) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${arr.length === 1 ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div></fieldset>` : '';
+        const retDays = Store.settings().returnDays;
+        box.innerHTML = `
+          <div class="gallery"><div class="main" id="mainImg">${art(p, 0)}</div>
+            ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((s, i) => `<button type="button" data-i="${i}" aria-label="View photo ${i + 1}" aria-current="${i === 0}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}</div>
+          <div>
+            <p class="crumbs"><a href="index.html">Home</a> / <a href="shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></p>
+            <h1>${esc(p.title)}</h1>
+            <div class="price"><b>${INR(p.price)}</b>${p.mrp > p.price ? `<s>${INR(p.mrp)}</s><span class="off">${pct(p)}% off</span>` : ''}</div>
+            <p class="small muted">MRP inclusive of all taxes (GST ${p.gst}%). ${stockBadge}</p>
+            <p>${esc(p.desc)}</p>
+            <form id="buyForm" novalidate>
+              ${opt('size', sizes, 'Size')}${opt('color', colors, 'Colour')}
+              <div class="opt"><div class="lbl">Quantity</div>
+                <div class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="${Math.max(1, left)}" value="1" aria-label="Quantity"><button type="button" data-q="1" aria-label="Increase quantity">+</button></div></div>
+              <p class="err" id="buyErr" role="alert"></p>
+              <div class="buy"><button class="btn gold" type="submit" data-act="add" ${left < 1 ? 'disabled' : ''}>Add to bag</button><button class="btn" type="submit" data-act="buy" ${left < 1 ? 'disabled' : ''}>Buy now</button></div>
+            </form>
+            <div class="assure"><div><b>${Store.settings().freeShipAbove ? 'Free shipping' : 'Shipping'}</b>above ${INR(Store.settings().freeShipAbove)}</div><div><b>${p.returnable ? retDays + '-day returns' : 'Hygiene sealed'}</b>${p.returnable ? 'Unused, with tags' : 'See return policy'}</div><div><b>Secure checkout</b>COD available</div></div>
+            <details class="acc" open><summary>Details</summary><div><ul>${(p.specs || []).map((v) => `<li>${esc(v)}</li>`).join('')}</ul></div></details>
+            <details class="acc"><summary>Product information</summary><div><table class="spec"><tbody>
+              <tr><th>SKU</th><td>${esc(p.sku)}</td></tr><tr><th>HSN code</th><td>${esc(p.hsn)}</td></tr>
+              <tr><th>Country of origin</th><td>${esc(p.origin || 'India')}</td></tr>
+              ${p.maker ? `<tr><th>Manufacturer / marketer</th><td>${esc(p.maker)}</td></tr>` : ''}
+              ${p.weight ? `<tr><th>Approx. shipping weight</th><td>${esc(p.weight)} g</td></tr>` : ''}</tbody></table></div></details>
+            <details class="acc"><summary>Shipping and returns</summary><div><p>Orders are dispatched within 1-3 business days. Delivery usually takes 3-7 business days across India.</p>
+              <p>${p.returnable ? `You can return or exchange this item within ${retDays} days of delivery if it is unused, unwashed and has its original tags.` : 'For hygiene reasons this item cannot be returned once opened, unless it arrives damaged, defective or incorrect.'} Read the full <a href="pages/refund-policy.html">Refund and Returns Policy</a>.</p></div></details>
+          </div>`;
+        UI.setMeta(p.title + ' | LUUMIYA', p.desc.slice(0, 155));
+        UI.jsonLd({
+          '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.desc, sku: p.sku,
+          brand: { '@type': 'Brand', name: 'LUUMIYA' },
+          ...(imgs.length && !imgs[0].startsWith('data:') ? { image: imgs.map((x) => (x.startsWith('/') ? CONFIG.SITE_URL + x : x)) } : {}),
+          offers: { '@type': 'Offer', priceCurrency: 'INR', price: p.price, availability: left > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: CONFIG.SITE_URL + '/product.html?id=' + encodeURIComponent(p.id), itemCondition: 'https://schema.org/NewCondition' }
+        });
+        const rel = Store.products().filter((x) => x.id !== p.id && x.category === p.category).slice(0, 4);
+        if (rel.length) { $('#related').hidden = false; $('#relGrid').innerHTML = rel.map(card).join(''); }
 
-      Store.Admin.isAuthed().then((ok) => { if (ok) $('#pdp h1').insertAdjacentHTML('afterend', `<p class="small"><a class="btn ghost sm" href="admin/index.html?edit=${encodeURIComponent(p.id)}">Edit this product</a></p>`); }).catch(() => {});
-      const qty = $('#qty'), err = $('#buyErr');
-      box.addEventListener('click', (e) => {
-        const q = e.target.closest('[data-q]');
-        if (q) qty.value = Math.min(Math.max(1, Number(qty.value) + Number(q.dataset.q)), Math.max(1, left));
-        const t = e.target.closest('.thumbs button');
-        if (t) { $('#mainImg').innerHTML = art(p, Number(t.dataset.i)); $$('.thumbs button').forEach((b) => b.setAttribute('aria-current', b === t)); }
-      });
-      let act = 'add';
-      $$('#buyForm [data-act]').forEach((b) => b.addEventListener('click', () => { act = b.dataset.act; }));
-      $('#buyForm').addEventListener('submit', (e) => {
-        e.preventDefault(); err.textContent = '';
-        const f = new FormData(e.target), size = f.get('size') || '', color = f.get('color') || '';
-        if (sizes.length && !size) return (err.textContent = 'Please choose a size.');
-        if (colors.length && !color) return (err.textContent = 'Please choose a colour.');
-        const r = Store.cart.add(p.id, Math.max(1, Number(qty.value) || 1), size, color);
-        if (!r.ok) return (err.textContent = r.msg);
-        if (act === 'buy') location.href = 'checkout.html'; else toast('Added to your bag');
-      });
+        Store.Admin.isAuthed().then((ok) => { if (ok) $('#pdp h1').insertAdjacentHTML('afterend', `<p class="small"><a class="btn ghost sm" href="admin/index.html?edit=${encodeURIComponent(p.id)}">Edit this product</a></p>`); }).catch(() => {});
+        const qty = $('#qty'), err = $('#buyErr');
+        box.addEventListener('click', (e) => {
+          const q = e.target.closest('[data-q]');
+          if (q) qty.value = Math.min(Math.max(1, Number(qty.value) + Number(q.dataset.q)), Math.max(1, left));
+          const t = e.target.closest('.thumbs button');
+          if (t) { $('#mainImg').innerHTML = art(p, Number(t.dataset.i)); $$('.thumbs button').forEach((b) => b.setAttribute('aria-current', b === t)); }
+        });
+        let act = 'add';
+        $$('#buyForm [data-act]').forEach((b) => b.addEventListener('click', () => { act = b.dataset.act; }));
+        $('#buyForm').addEventListener('submit', (e) => {
+          e.preventDefault(); err.textContent = '';
+          const f = new FormData(e.target), size = f.get('size') || '', color = f.get('color') || '';
+          if (sizes.length && !size) return (err.textContent = 'Please choose a size.');
+          if (colors.length && !color) return (err.textContent = 'Please choose a colour.');
+          const r = Store.cart.add(p.id, Math.max(1, Number(qty.value) || 1), size, color);
+          if (!r.ok) return (err.textContent = r.msg);
+          if (act === 'buy') location.href = 'checkout.html'; else toast('Added to your bag');
+        });
+      };
+      refreshCatalogView = renderProduct;
+      renderProduct();
     },
 
     cart() {
@@ -651,6 +667,12 @@
       });
     }
   };
+
+  window.addEventListener('store:updated', () => {
+    UI.applySettings(Store.settings());
+    UI.refreshBag();
+    if (typeof refreshCatalogView === 'function') refreshCatalogView();
+  });
 
   Store.init().then(() => {
     UI.applySettings(Store.settings()); UI.refreshBag();
