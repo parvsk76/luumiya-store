@@ -28,20 +28,38 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap"></noscript>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap"></noscript>
 
+<link rel="preload" as="style" href="styles/theme.css">
 <link rel="stylesheet" href="styles/theme.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"LUUMIYA","legalName":"Vaani Trading","url":"https://luumiya.com/","logo":{"@type":"ImageObject","url":"https://luumiya.com/favicon-96x96.png","width":96,"height":96},"email":"vaniparveenhindi@gmail.com","areaServed":"IN","address":{"@type":"PostalAddress","addressLocality":"Hansi","addressRegion":"Haryana","addressCountry":"IN"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"LUUMIYA","url":"https://luumiya.com/","potentialAction":{"@type":"SearchAction","target":"https://luumiya.com/shop.html?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
 
 <style>
+  .arches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    align-items: end;
+    height: 360px;
+  }
   .arches .arch {
     position: relative;
     overflow: hidden;
     color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 18px 14px 20px;
+    border-radius: 999px 999px 0 0;
+    height: 260px;
+    contain: layout style paint;
   }
+  .arches .arch:nth-child(1) { height: 300px; }
+  .arches .arch:nth-child(2) { height: 360px; }
+  .arches .arch:nth-child(3) { height: 260px; }
   .arches .arch img {
     position: absolute;
     inset: 0;
@@ -57,14 +75,31 @@
     background: linear-gradient(to top, rgba(20, 8, 28, 0.9) 18%, rgba(20, 8, 28, 0.35) 65%, rgba(20, 8, 28, 0.12) 100%);
     z-index: 1;
   }
-  .arches .arch strong,
+  .arches .arch strong {
+    position: relative;
+    z-index: 2;
+    color: #ffffff !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+    display: block;
+    line-height: 1.25;
+    min-height: 1.25em;
+  }
   .arches .arch span {
     position: relative;
     z-index: 2;
     color: #ffffff !important;
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+    display: block;
+    font-size: 0.84rem;
+    line-height: 1.35;
+    min-height: 1.35em;
+    white-space: nowrap;
   }
-
+  .values h3.val-h {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0 0 6px;
+  }
   .story .frame {
     position: relative;
     overflow: hidden;
@@ -100,25 +135,25 @@
   <div class="arches" aria-label="Shop by category">
     <a class="arch" href="shop.html?cat=Cosmetics">
       <img src="images/products/LM-GLOW-1.jpg" alt="LUUMIYA daily skincare collection" width="380" height="1000" loading="eager" decoding="async">
-      <strong>Skincare</strong><span data-count="Cosmetics"></span>
+      <strong>Skincare</strong><span data-count="Cosmetics">&nbsp;</span>
     </a>
     <a class="arch" href="shop.html?cat=Garments">
       <img src="images/products/LM-KURTA-1.jpg" alt="LUUMIYA breathable cotton garments" width="477" height="1000" loading="eager" fetchpriority="high" decoding="async">
-      <strong>Garments</strong><span data-count="Garments"></span>
+      <strong>Garments</strong><span data-count="Garments">&nbsp;</span>
     </a>
     <a class="arch" href="shop.html?cat=Footwear">
       <img src="images/products/LM-SLIDE-1.jpg" alt="LUUMIYA everyday comfortable footwear" width="438" height="1000" loading="eager" decoding="async">
-      <strong>Footwear</strong><span data-count="Footwear"></span>
+      <strong>Footwear</strong><span data-count="Footwear">&nbsp;</span>
     </a>
   </div></div></section>
 <section class="section"><div class="wrap">
   <div class="sec-head"><div><h2>Featured this season</h2><p>A short edit of what customers reach for first.</p></div><a class="btn ghost sm" href="shop.html">View all products</a></div>
-  <div class="grid" id="featured"><div class="loading" style="grid-column:1/-1">Loading products…</div></div></div></section>
+  <div class="grid" id="featured"></div></div></section>
 <section class="section tight"><div class="wrap"><div class="values">
-  <div><h4>Prices include GST</h4><p>The price you see is the price you pay for the product. Shipping is shown before you confirm.</p></div>
-  <div><h4>Easy returns</h4><p>Return garments and footwear within 7 days of delivery if unused and with tags.</p></div>
-  <div><h4>Track every order</h4><p>Use your order ID and mobile number to follow your parcel from our shelf to your door.</p></div>
-  <div><h4>Cash on delivery</h4><p>Prefer to pay at the door? Cash on delivery is available on eligible orders.</p></div></div></div></section>
+  <div><h3 class="val-h">Prices include GST</h3><p>The price you see is the price you pay for the product. Shipping is shown before you confirm.</p></div>
+  <div><h3 class="val-h">Easy returns</h3><p>Return garments and footwear within 7 days of delivery if unused and with tags.</p></div>
+  <div><h3 class="val-h">Track every order</h3><p>Use your order ID and mobile number to follow your parcel from our shelf to your door.</p></div>
+  <div><h3 class="val-h">Cash on delivery</h3><p>Prefer to pay at the door? Cash on delivery is available on eligible orders.</p></div></div></div></section>
 <section class="section white"><div class="wrap story">
   <div class="frame">
     <img src="images/products/LM-VC30-1.jpg" alt="LUUMIYA Vitamin C skincare bottle by Vaani Trading" width="800" height="1000" loading="lazy" decoding="async">
