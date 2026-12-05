@@ -104,14 +104,37 @@ const Store = (() => {
         fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
       }
 
-      try {
-        const [ps, ss] = await Promise.all([
-          fb.db.collection('products').where('active', '==', true).get(),
-          fb.db.collection('settings').doc('main').get()
-        ]);
-        if (!ps.empty) cache.products = ps.docs.map((d) => d.data());
-        if (ss.exists) cache.settings = { ...clone(DEFAULT_SETTINGS), ...ss.data() };
-      } catch (e) { console.error('Firestore read failed', e); }
+      const syncRemote = async () => {
+        try {
+          const [ps, ss] = await Promise.all([
+            fb.db.collection('products').where('active', '==', true).get(),
+            fb.db.collection('settings').doc('main').get()
+          ]);
+          let changed = false;
+          if (!ps.empty) {
+            cache.products = ps.docs.map((d) => d.data());
+            changed = true;
+          }
+          if (ss.exists) {
+            cache.settings = { ...clone(DEFAULT_SETTINGS), ...ss.data() };
+            changed = true;
+          }
+          if (changed) window.dispatchEvent(new Event('store:updated'));
+        } catch (e) {
+          console.warn('Firestore background sync deferred/skipped:', e && e.message ? e.message : e);
+        }
+      };
+
+      if (needsAuthNow) {
+        await syncRemote();
+      } else {
+        const scheduleSync = () => {
+          if ('requestIdleCallback' in window) requestIdleCallback(() => syncRemote(), { timeout: 2500 });
+          else setTimeout(syncRemote, 1200);
+        };
+        if (document.readyState === 'complete') scheduleSync();
+        else window.addEventListener('load', scheduleSync, { once: true });
+      }
     })();
     return ready;
   }
