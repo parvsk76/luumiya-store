@@ -6,8 +6,9 @@ const Store = (() => {
   const LKEY = 'luumiya_v2', CKEY = 'luumiya_cart_v2', AKEY = 'luumiya_admin_hash', SKEY = 'luumiya_admin_session';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (n) => Math.round(n * 100) / 100;
+  const hasSeed = Array.isArray(window.SEED_PRODUCTS) && window.SEED_PRODUCTS.length > 0;
   const cache = {
-    products: Array.isArray(window.SEED_PRODUCTS) ? clone(window.SEED_PRODUCTS) : [],
+    products: MODE === 'firebase' ? [] : (hasSeed ? clone(window.SEED_PRODUCTS) : []),
     settings: clone(DEFAULT_SETTINGS)
   };
   let ldb = null, fb = null, ready = null, authReady = null;
@@ -36,7 +37,7 @@ const Store = (() => {
       const raw = JSON.parse(localStorage.getItem(LKEY) || 'null');
       if (raw && Array.isArray(raw.products)) { raw.orders ||= []; raw.messages ||= []; raw.settings ||= {}; return raw; }
     } catch (_) {}
-    return { products: clone(SEED_PRODUCTS), orders: [], messages: [], settings: {} };
+    return { products: hasSeed ? clone(window.SEED_PRODUCTS) : [], orders: [], messages: [], settings: {} };
   }
   function localSave() {
     try { localStorage.setItem(LKEY, JSON.stringify(ldb)); }
@@ -105,34 +106,27 @@ const Store = (() => {
         try {
           if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
           const [ps, ss] = await Promise.all([
-            fb.db.collection('products').where('active', '==', true).get(),
+            fb.db.collection('products').get(),
             fb.db.collection('settings').doc('main').get()
           ]);
-          let changed = false;
           if (!ps.empty) {
-            cache.products = ps.docs.map((d) => d.data());
-            changed = true;
+            cache.products = ps.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .filter((p) => p.active !== false);
+          } else {
+            cache.products = [];
           }
           if (ss.exists) {
             cache.settings = { ...clone(DEFAULT_SETTINGS), ...ss.data() };
-            changed = true;
           }
-          if (changed) window.dispatchEvent(new Event('store:updated'));
+          window.dispatchEvent(new Event('store:updated'));
         } catch (e) {
-          console.warn('Firestore background sync deferred/skipped:', e && e.message ? e.message : e);
+          console.error('Firestore sync error:', e);
+          if (hasSeed && !cache.products.length) cache.products = clone(window.SEED_PRODUCTS);
         }
       };
 
-      if (needsAuthNow) {
-        await syncRemote();
-      } else {
-        const scheduleSync = () => {
-          if ('requestIdleCallback' in window) requestIdleCallback(() => syncRemote(), { timeout: 2500 });
-          else setTimeout(syncRemote, 1200);
-        };
-        if (document.readyState === 'complete') scheduleSync();
-        else window.addEventListener('load', scheduleSync, { once: true });
-      }
+      await syncRemote();
     })();
     return ready;
   }
