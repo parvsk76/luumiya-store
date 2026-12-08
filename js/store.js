@@ -68,6 +68,15 @@ const Store = (() => {
     return (e && e.message) || 'Authentication failed. Please try again.';
   };
 
+  function attachAuthListener() {
+    if (!fb || !fb.auth || fb._listenerAttached) return;
+    fb._listenerAttached = true;
+    fb.auth.onAuthStateChanged((u) => {
+      fb.user = u;
+      window.dispatchEvent(new Event('auth:change'));
+    });
+  }
+
   /* ---------- lazy auth loader (avoids 93KB auth iframe on home/shop) ---------- */
   async function ensureAuth() {
     if (MODE === 'local') return;
@@ -77,8 +86,10 @@ const Store = (() => {
       const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
       await loadScript(base + 'firebase-auth-compat.js');
       fb.auth = firebase.auth();
-      fb.user = await new Promise((res) => { const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); }); });
-      fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
+      fb.user = await new Promise((res) => {
+        const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); });
+      });
+      attachAuthListener();
     })();
     return authReady;
   }
@@ -95,7 +106,7 @@ const Store = (() => {
       }
       const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
       const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
-      const needsAuthNow = ['account', 'cart', 'admin'].includes(page) || /account|cart|admin/i.test(location.pathname);
+      const needsAuthNow = ['account', 'cart', 'checkout', 'admin'].includes(page) || /account|cart|checkout|admin/i.test(location.pathname);
 
       await loadScript(base + 'firebase-app-compat.js');
       if (!firebase.apps.length) firebase.initializeApp(CONFIG.FIREBASE);
@@ -103,17 +114,21 @@ const Store = (() => {
       if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
 
       const db = firebase.firestore();
-       db.settings({ experimentalAutoDetectLongPolling: true });
-       fb = { db, auth: null, user: null };
+      db.settings({ experimentalAutoDetectLongPolling: true });
+      fb = { db, auth: null, user: null, _listenerAttached: false };
 
       if (needsAuthNow) {
         fb.auth = firebase.auth();
-        authReady = Promise.resolve();
-        fb.user = await new Promise((res) => { const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); }); });
-        fb.auth.onAuthStateChanged((u) => { fb.user = u; window.dispatchEvent(new Event('auth:change')); });
+        authReady = (async () => {
+          fb.user = await new Promise((res) => {
+            const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); });
+          });
+          attachAuthListener();
+        })();
+        await authReady;
       }
 
-     const syncRemote = async () => {
+      const syncRemote = async () => {
         try {
           if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
           const [ps, ss] = await Promise.all([
@@ -193,7 +208,10 @@ const Store = (() => {
   const DKEY = 'luumiya_demo_user';
   const Auth = {
     user() {
-      if (MODE === 'firebase') { const u = fb && fb.user; return u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null; }
+      if (MODE === 'firebase') {
+        const u = (fb && fb.user) || (fb && fb.auth && fb.auth.currentUser) || null;
+        return u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null;
+      }
       try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch (_) { return null; }
     },
     async signInWithEmail(email, password) {
@@ -240,8 +258,13 @@ const Store = (() => {
       await ensureAuth();
       if (MODE === 'firebase') {
         const provider = new firebase.auth.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
-        try { await fb.auth.signInWithPopup(provider); }
-        catch (e) {
+        try {
+          const cred = await fb.auth.signInWithPopup(provider);
+          if (cred && cred.user) {
+            fb.user = cred.user;
+            window.dispatchEvent(new Event('auth:change'));
+          }
+        } catch (e) {
           if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return fb.auth.signInWithRedirect(provider);
           if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') throw new Error('Sign-in was cancelled.');
           console.error(e); throw new Error('Google sign-in failed. Please try again.');
@@ -256,7 +279,14 @@ const Store = (() => {
     },
     async signOut() {
       await ensureAuth();
-      if (MODE === 'firebase' && fb.auth) await fb.auth.signOut(); else { localStorage.removeItem(DKEY); window.dispatchEvent(new Event('auth:change')); }
+      if (MODE === 'firebase' && fb.auth) {
+        await fb.auth.signOut();
+        fb.user = null;
+        window.dispatchEvent(new Event('auth:change'));
+      } else {
+        localStorage.removeItem(DKEY);
+        window.dispatchEvent(new Event('auth:change'));
+      }
     }
   };
   async function listMyOrders() {
