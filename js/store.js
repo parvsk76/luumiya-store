@@ -114,7 +114,12 @@ const Store = (() => {
       if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
 
       const db = firebase.firestore();
-      db.settings({ experimentalAutoDetectLongPolling: true });
+      try {
+        db.settings({
+          experimentalAutoDetectLongPolling: true,
+          merge: true
+        });
+      } catch (_) {}
       fb = { db, auth: null, user: null, _listenerAttached: false };
 
       if (needsAuthNow) {
