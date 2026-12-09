@@ -61,7 +61,7 @@
         if (s && s.v === CFG.version) return s;
       } catch (e) {}
     }
-    var old = lsGet(CFG.legacyKey); // migrate the earlier banner's choice
+    var old = lsGet(CFG.legacyKey);
     if (old === 'all') return { v: CFG.version, ads: true, remind: false, legacy: true };
     if (old === 'essential') return { v: CFG.version, ads: false, remind: false, legacy: true };
     return null;
@@ -123,7 +123,7 @@
   };
 
   function supported() {
-    return 'Notification' in window && 'serviceWorker' in navigator;
+    return typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator;
   }
 
   function today() {
@@ -199,19 +199,20 @@
     timer = setInterval(check, 300000);
   }
 
-  /* ---------- UI (matches the store's plum and gold palette) ---------- */
+  /* ---------- UI (system font stack prevents web-font swap CLS) ---------- */
   var css =
-    '.lc-banner,.lc-modal{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1B1222}' +
-    '.lc-banner{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;max-width:780px;margin:0 auto;background:#fff;border:1px solid #CFC6D6;border-radius:12px;padding:18px 20px;box-shadow:0 20px 50px -18px rgba(27,18,34,.5)}' +
-    '.lc-banner h2{margin:0 0 6px;font-size:1.05rem;color:#2A1634}.lc-banner p{margin:0 0 14px;font-size:.9rem;line-height:1.55;color:#43264F}' +
+    '.lc-banner,.lc-modal{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1B1222}' +
+    '.lc-banner{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;max-width:780px;margin:0 auto;background:#fff;border:1px solid #CFC6D6;border-radius:12px;padding:18px 20px;box-shadow:0 20px 50px -18px rgba(27,18,34,.5);contain:layout style paint;will-change:transform}' +
+    '.lc-banner h2{margin:0 0 6px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:1.05rem;line-height:1.3;color:#2A1634}' +
+    '.lc-banner p{margin:0 0 14px;font-size:.9rem;line-height:1.5;color:#43264F}' +
     '.lc-banner a,.lc-modal a{color:#43264F;text-decoration:underline}' +
     '.lc-row{display:flex;gap:10px;flex-wrap:wrap}' +
-    '.lc-btn{appearance:none;border:1px solid #6B4378;background:#fff;color:#2A1634;border-radius:8px;padding:10px 16px;font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer;flex:1 1 140px}' +
+    '.lc-btn{appearance:none;border:1px solid #6B4378;background:#fff;color:#2A1634;border-radius:8px;padding:10px 16px;font:600 .9rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer;flex:1 1 140px}' +
     '.lc-btn:hover{background:#F7F5F8}.lc-btn:focus-visible,.lc-switch input:focus-visible{outline:3px solid #6B4378;outline-offset:2px}' +
     '.lc-btn.lc-pri{background:#C7A46A;border-color:#C7A46A;color:#1B1222}.lc-btn.lc-pri:hover{background:#b8935a}' +
     '.lc-overlay{position:fixed;inset:0;background:rgba(27,18,34,.6);z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:16px}' +
     '.lc-modal{background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:22px}' +
-    '.lc-modal h2{margin:0 0 6px;font-size:1.2rem;color:#2A1634}.lc-modal>p{font-size:.9rem;line-height:1.55;color:#43264F;margin:0 0 14px}' +
+    '.lc-modal h2{margin:0 0 6px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:1.2rem;color:#2A1634}.lc-modal>p{font-size:.9rem;line-height:1.55;color:#43264F;margin:0 0 14px}' +
     '.lc-cat{border:1px solid #E3DDE8;border-radius:10px;padding:12px 14px;margin:0 0 10px;background:#F7F5F8}' +
     '.lc-cat-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.lc-cat strong{font-size:.95rem;color:#2A1634}' +
     '.lc-cat p{margin:6px 0 0;font-size:.84rem;line-height:1.5;color:#5B5063}' +
@@ -227,6 +228,7 @@
   var banner = null;
   var overlay = null;
   var lastFocus = null;
+  var bannerScheduled = false;
 
   function rmBanner() {
     if (banner) {
@@ -236,7 +238,7 @@
   }
 
   function showBanner() {
-    if (banner || (document.body && document.body.hasAttribute('data-noconsent'))) return;
+    if (banner || state || (document.body && document.body.hasAttribute('data-noconsent'))) return;
     banner = el(
       'div',
       { class: 'lc-banner', role: 'dialog', 'aria-labelledby': 'lc-b-t' },
@@ -251,6 +253,21 @@
       else if (a === 'reject') save(false, false);
       else if (a === 'custom') openModal();
     });
+  }
+
+  function scheduleBanner() {
+    if (bannerScheduled || state || (document.body && document.body.hasAttribute('data-noconsent'))) return;
+    bannerScheduled = true;
+    var trigger = function () {
+      window.removeEventListener('pointerdown', trigger);
+      window.removeEventListener('keydown', trigger);
+      window.removeEventListener('scroll', trigger);
+      showBanner();
+    };
+    window.addEventListener('pointerdown', trigger, { once: true, passive: true });
+    window.addEventListener('keydown', trigger, { once: true, passive: true });
+    window.addEventListener('scroll', trigger, { once: true, passive: true });
+    setTimeout(trigger, 3200);
   }
 
   function openModal() {
@@ -329,7 +346,7 @@
   function toast(m) {
     var t = el('div', { class: 'lc-banner', role: 'status' });
     var p = el('p', { style: 'margin:0' });
-    p.textContent = String(m ?? '');
+    p.textContent = String(m == null ? '' : m);
     t.appendChild(p);
     document.body.appendChild(t);
     setTimeout(function () {
@@ -413,7 +430,7 @@
         window.dispatchEvent(new CustomEvent('luumiya:consent', { detail: state }));
       } catch (e) {}
     } else {
-      showBanner();
+      scheduleBanner();
     }
   }
 
