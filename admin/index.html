@@ -6,13 +6,17 @@
 <title>LUUMIYA Seller Admin | Vaani Trading</title>
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="theme-color" content="#2A1634">
+
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="shortcut icon" href="/favicon-96x96.png" type="image/png">
 <link rel="apple-touch-icon" sizes="96x96" href="/favicon-96x96.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700&family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../styles/theme.css">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="/styles/theme.css">
 <link rel="stylesheet" href="admin.css">
 </head>
 <body class="adm">
@@ -25,41 +29,49 @@
     <label class="f" id="emailRow" hidden>Email<input name="email" type="email" autocomplete="username"></label>
     <label class="f">Password<input name="pass" type="password" autocomplete="current-password" required></label>
     <label class="f" id="confirmRow" hidden>Confirm password<input name="pass2" type="password" autocomplete="new-password"></label>
-    <p class="err" id="loginErr" role="alert"></p>
+    <p class="err" id="loginErr" role="alert" aria-live="polite"></p>
     <button class="btn gold block" type="submit" id="loginBtn">Sign in</button>
     <button class="btn ghost block" type="button" id="googleAdmin" hidden>Sign in with Google</button>
-    <p class="small muted center" style="margin:6px 0 0"><a href="../index.html">Back to store</a></p>
+    <p class="small muted center" style="margin:6px 0 0"><a href="/">Back to store</a></p>
   </form>
 </main>
 
 <div id="app" class="shell" hidden>
-  <aside class="side" id="side">
-    <a class="side-brand" href="../index.html" target="_blank" rel="noopener"><svg viewBox="0 0 40 48" width="24" height="29" aria-hidden="true"><path d="M5 44V20C5 10 12 4 20 4s15 6 15 16v24" fill="none" stroke="#C7A46A" stroke-width="3"/><circle cx="20" cy="26" r="5" fill="#fff"/></svg><b>LUUMIYA</b><small>Seller admin</small></a>
+  <aside class="side" id="side" aria-label="Seller admin sidebar">
+    <a class="side-brand" href="/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 40 48" width="24" height="29" aria-hidden="true"><path d="M5 44V20C5 10 12 4 20 4s15 6 15 16v24" fill="none" stroke="#C7A46A" stroke-width="3"/><circle cx="20" cy="26" r="5" fill="#fff"/></svg><b>LUUMIYA</b><small>Seller admin</small></a>
     <nav aria-label="Admin sections">
-      <button data-view="dashboard" class="on">Dashboard</button>
-      <button data-view="products">Products</button>
-      <button data-view="orders">Orders <i class="pill" id="pendPill" hidden>0</i></button>
-      <button data-view="messages">Messages <i class="pill" id="msgPill" hidden>0</i></button>
-      <button data-view="gst">GST reports</button>
-      <button data-view="settings">Settings</button>
+      <button type="button" data-view="dashboard" class="on">Dashboard</button>
+      <button type="button" data-view="products">Products</button>
+      <button type="button" data-view="orders">Orders <i class="pill" id="pendPill" hidden>0</i></button>
+      <button type="button" data-view="messages">Messages <i class="pill" id="msgPill" hidden>0</i></button>
+      <button type="button" data-view="gst">GST reports</button>
+      <button type="button" data-view="settings">Settings</button>
     </nav>
-    <div class="side-foot"><a href="../index.html" target="_blank" rel="noopener">Open live store</a><button id="logoutBtn" type="button">Sign out</button></div>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener noreferrer">Open live store</a>
+      <button id="logoutBtn" type="button">Sign out</button>
+    </div>
   </aside>
+
   <div class="main-col">
-    <header class="top"><button id="sideBtn" class="menu-btn" type="button" aria-label="Menu" style="display:grid"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5h16M2 10h16M2 15h16"/></svg></button><h1 id="viewTitle">Dashboard</h1><span class="mode" id="modeTag"></span></header>
+    <header class="top">
+      <button id="sideBtn" class="menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="side" style="display:grid"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5h16M2 10h16M2 15h16"/></svg></button>
+      <h1 id="viewTitle">Dashboard</h1>
+      <span class="mode" id="modeTag"></span>
+    </header>
     <div class="banner" id="demoBanner" hidden><b>Demo mode.</b> Data is saved only in this browser. Customer orders placed on other devices will not appear here. Connect Firebase in <code>js/config.js</code> to go live (see README).</div>
     <main id="view" class="content" tabindex="-1"></main>
   </div>
 </div>
 
-<div id="modal" class="modal" hidden></div>
+<div id="modal" class="modal" role="dialog" aria-modal="true" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="../js/config.js"></script>
-<script src="../js/seed-products.js"></script>
-<script src="../js/store.js"></script>
-<script src="../js/ui.js"></script>
-<script src="admin.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<script src="/js/config.js" defer></script>
+<script src="/js/seed-products.js" defer></script>
+<script src="/js/store.js" defer></script>
+<script src="/js/ui.js" defer></script>
+<script src="admin.js" defer></script>
 </body>
 </html>
