@@ -2,7 +2,10 @@
    Mode 'local'    : sab kuch browser localStorage me (Demo). Customer ke orders admin ko nahi dikhenge jab tak alag browser ho.
    Mode 'firebase' : Firestore + Firebase Auth (CONFIG.FIREBASE set hone par). Real store ke liye yahi use karein. */
 const Store = (() => {
-  const MODE = (window.CONFIG && window.CONFIG.FIREBASE && window.CONFIG.FIREBASE.projectId) ? 'firebase' : 'local';
+  const cfg = () => (typeof window !== 'undefined' && window.CONFIG && typeof window.CONFIG === 'object') ? window.CONFIG : {};
+  const hasFirebaseCfg = !!(cfg().FIREBASE && cfg().FIREBASE.projectId);
+  const MODE = hasFirebaseCfg ? 'firebase' : 'local';
+
   const BASE_SETTINGS = (typeof DEFAULT_SETTINGS === 'object' && DEFAULT_SETTINGS) ? DEFAULT_SETTINGS : {
     freeShipAbove: 999,
     shippingFee: 79,
@@ -12,6 +15,7 @@ const Store = (() => {
     returnDays: 7,
     announcement: ''
   };
+
   const LKEY = 'luumiya_v2';
   const CKEY = 'luumiya_cart_v2';
   const AKEY = 'luumiya_admin_hash';
@@ -19,11 +23,17 @@ const Store = (() => {
   const DKEY = 'luumiya_demo_user';
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  const clean = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const numOr = (v, fb = 0) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fb;
+  };
+
   const hasSeed = Array.isArray(window.SEED_PRODUCTS) && window.SEED_PRODUCTS.length > 0;
 
   const cache = {
-    products: MODE === 'firebase' ? [] : (hasSeed ? clone(window.SEED_PRODUCTS) : []),
+    products: MODE === 'firebase' ? (hasSeed ? clone(window.SEED_PRODUCTS) : []) : (hasSeed ? clone(window.SEED_PRODUCTS) : []),
     settings: clone(BASE_SETTINGS)
   };
 
@@ -36,17 +46,22 @@ const Store = (() => {
   /* ---------- helpers ---------- */
   async function sha256(s) {
     try {
-      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
       return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
     } catch (_) {
       let h = 5381;
       for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
-      return 'x' + h;
+      return 'x' + Math.abs(h).toString(16);
     }
   }
 
   const loadScript = (src) => {
     if (loadedScripts.has(src)) return Promise.resolve();
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      loadedScripts.add(src);
+      return Promise.resolve();
+    }
     return new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = src;
@@ -58,6 +73,14 @@ const Store = (() => {
       s.onerror = () => rej(new Error('Failed to load ' + src));
       document.head.appendChild(s);
     });
+  };
+
+  const withTimeout = (promise, ms, label = 'Operation') => {
+    let timer;
+    const timeout = new Promise((_, rej) => {
+      timer = setTimeout(() => rej(new Error(label + ' timed out')), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
   };
 
   function localLoad() {
@@ -85,8 +108,6 @@ const Store = (() => {
       throw new Error('Browser storage full. Remove some product photos or export a backup.');
     }
   }
-
-  const clean = (o) => JSON.parse(JSON.stringify(o));
 
   const newOrderId = () => {
     const d = new Date();
@@ -122,17 +143,21 @@ const Store = (() => {
     authReady = (async () => {
       const v = '10.12.2';
       const base = 'https://www.gstatic.com/firebasejs/' + v + '/';
-      if (!firebase.auth) {
+      if (!window.firebase || !window.firebase.auth) {
         await loadScript(base + 'firebase-auth-compat.js');
       }
-      if (!fb) fb = { db: firebase.firestore(), auth: null, user: null, _listenerAttached: false };
-      fb.auth = firebase.auth();
-      fb.user = await new Promise((res) => {
-        const off = fb.auth.onAuthStateChanged((u) => {
-          off();
-          res(u || null);
-        });
-      });
+      if (!fb) fb = { db: window.firebase.firestore(), auth: null, user: null, _listenerAttached: false };
+      fb.auth = window.firebase.auth();
+      fb.user = await withTimeout(
+        new Promise((res) => {
+          const off = fb.auth.onAuthStateChanged((u) => {
+            off();
+            res(u || null);
+          });
+        }),
+        6000,
+        'Auth state'
+      ).catch(() => fb.auth.currentUser || null);
       attachAuthListener();
     })();
     return authReady;
@@ -155,11 +180,11 @@ const Store = (() => {
       const needsAuthNow = ['account', 'cart', 'checkout', 'admin'].includes(page) || /account|cart|checkout|admin/i.test(location.pathname);
 
       await loadScript(base + 'firebase-app-compat.js');
-      if (!firebase.apps.length) firebase.initializeApp(CONFIG.FIREBASE);
+      if (!window.firebase.apps.length) window.firebase.initializeApp(cfg().FIREBASE);
       await loadScript(base + 'firebase-firestore-compat.js');
       if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
 
-      const db = firebase.firestore();
+      const db = window.firebase.firestore();
       try {
         db.settings({
           experimentalAutoDetectLongPolling: true,
@@ -170,14 +195,18 @@ const Store = (() => {
       fb = { db, auth: null, user: null, _listenerAttached: false };
 
       if (needsAuthNow) {
-        fb.auth = firebase.auth();
+        fb.auth = window.firebase.auth();
         authReady = (async () => {
-          fb.user = await new Promise((res) => {
-            const off = fb.auth.onAuthStateChanged((u) => {
-              off();
-              res(u || null);
-            });
-          });
+          fb.user = await withTimeout(
+            new Promise((res) => {
+              const off = fb.auth.onAuthStateChanged((u) => {
+                off();
+                res(u || null);
+              });
+            }),
+            6000,
+            'Auth state'
+          ).catch(() => fb.auth.currentUser || null);
           attachAuthListener();
         })();
         await authReady;
@@ -186,19 +215,25 @@ const Store = (() => {
       const syncRemote = async () => {
         try {
           if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
-          const [ps, ss] = await Promise.all([
-            fb.db.collection('products').where('active', '==', true).get(),
-            fb.db.collection('settings').doc('main').get()
-          ]);
-          cache.products = !ps.empty
-            ? ps.docs.map((d) => ({ id: d.id, ...d.data() }))
-            : [];
-          if (ss.exists) {
+          const [ps, ss] = await withTimeout(
+            Promise.all([
+              fb.db.collection('products').where('active', '==', true).get(),
+              fb.db.collection('settings').doc('main').get()
+            ]),
+            8000,
+            'Firestore sync'
+          );
+          if (!ps.empty) {
+            cache.products = ps.docs.map((d) => ({ id: d.id, ...d.data() }));
+          } else if (!hasSeed) {
+            cache.products = [];
+          }
+          if (ss && ss.exists) {
             cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
           }
           window.dispatchEvent(new Event('store:updated'));
         } catch (e) {
-          console.error('Firestore sync error:', e);
+          console.warn('Firestore sync warning:', e && e.message ? e.message : e);
         }
       };
 
@@ -208,15 +243,19 @@ const Store = (() => {
   }
 
   /* ---------- catalogue ---------- */
-  const products = () => cache.products.filter((p) => p.active !== false);
+  const products = () => cache.products.filter((p) => p && p.active !== false);
   const product = (id) => products().find((p) => p.id === id);
   const settings = () => cache.settings;
   const categories = () => ['Cosmetics', 'Garments', 'Footwear'];
 
   /* ---------- cart (always local) ---------- */
   const readCart = () => {
-    try { return JSON.parse(localStorage.getItem(CKEY) || '[]'); }
-    catch (_) { return []; }
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CKEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
   };
   const writeCart = (c) => {
     try { localStorage.setItem(CKEY, JSON.stringify(c)); } catch (_) {}
@@ -231,8 +270,8 @@ const Store = (() => {
       const c = readCart();
       const k = lineKey(id, size, color);
       const l = c.find((x) => x.key === k);
-      const want = (l ? l.qty : 0) + Number(qty || 1);
-      const maxStock = Number(p.stock) || 0;
+      const want = (l ? numOr(l.qty, 0) : 0) + Math.max(1, numOr(qty, 1));
+      const maxStock = numOr(p.stock, 0);
       if (want > maxStock) {
         return { ok: false, msg: maxStock > 0 ? 'Only ' + maxStock + ' left in stock.' : 'Out of stock.' };
       }
@@ -246,9 +285,9 @@ const Store = (() => {
       const l = c.find((x) => x.key === key);
       if (!l) return;
       const p = product(l.id);
-      const nextQty = Number(qty);
+      const nextQty = numOr(qty, 0);
       if (nextQty <= 0) c.splice(c.indexOf(l), 1);
-      else l.qty = Math.min(nextQty, p ? (Number(p.stock) || nextQty) : nextQty);
+      else l.qty = Math.min(nextQty, p ? numOr(p.stock, nextQty) : nextQty);
       writeCart(c);
     },
     remove(key) {
@@ -257,7 +296,7 @@ const Store = (() => {
     clear() {
       writeCart([]);
     },
-    count: () => readCart().reduce((a, b) => a + (Number(b.qty) || 0), 0),
+    count: () => readCart().reduce((a, b) => a + numOr(b.qty, 0), 0),
     lines() {
       return readCart().map((l) => ({ ...l, product: product(l.id) })).filter((l) => l.product);
     }
@@ -266,24 +305,25 @@ const Store = (() => {
   function totals(payMode) {
     const s = settings();
     const lines = cart.lines();
-    const subtotal = r2(lines.reduce((a, l) => a + (Number(l.product.price) || 0) * (Number(l.qty) || 0), 0));
+    const subtotal = r2(lines.reduce((a, l) => a + numOr(l.product.price, 0) * numOr(l.qty, 0), 0));
     let shipping = 0;
+    const freeThreshold = numOr(s.freeShipAbove, 999);
     if (lines.length) {
-      const defaultFee = subtotal >= Number(s.freeShipAbove) ? 0 : Number(s.shippingFee || 0);
-      const customLines = lines.filter((l) => Number(l.product.customShipping) > 0);
-      const standardLines = lines.filter((l) => !(Number(l.product.customShipping) > 0));
-      const customShip = customLines.reduce((a, l) => a + Number(l.product.customShipping) * (Number(l.qty) || 0), 0);
+      const defaultFee = subtotal >= freeThreshold ? 0 : numOr(s.shippingFee, 0);
+      const customLines = lines.filter((l) => numOr(l.product.customShipping, 0) > 0);
+      const standardLines = lines.filter((l) => !(numOr(l.product.customShipping, 0) > 0));
+      const customShip = customLines.reduce((a, l) => a + numOr(l.product.customShipping, 0) * numOr(l.qty, 0), 0);
       const standardShip = standardLines.length ? defaultFee : 0;
       shipping = r2(customShip + standardShip);
     }
-    const codFee = payMode === 'COD' && lines.length ? Number(s.codFee || 0) : 0;
+    const codFee = payMode === 'COD' && lines.length ? numOr(s.codFee, 0) : 0;
     return {
       subtotal,
       shipping,
       codFee,
       total: r2(subtotal + shipping + codFee),
-      count: lines.reduce((a, l) => a + (Number(l.qty) || 0), 0),
-      freeLeft: Math.max(0, r2(Number(s.freeShipAbove) - subtotal))
+      count: lines.reduce((a, l) => a + numOr(l.qty, 0), 0),
+      freeLeft: Math.max(0, r2(freeThreshold - subtotal))
     };
   }
 
@@ -341,7 +381,7 @@ const Store = (() => {
     async signIn() {
       await ensureAuth();
       if (MODE === 'firebase') {
-        const provider = new firebase.auth.GoogleAuthProvider();
+        const provider = new window.firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         try {
           const cred = await fb.auth.signInWithPopup(provider);
@@ -393,30 +433,33 @@ const Store = (() => {
     if (!user) throw new Error('Please sign in to place your order.');
     if (!lines.length) throw new Error('Your bag is empty.');
     for (const l of lines) {
-      if (Number(l.qty) > Number(l.product.stock)) {
-        throw new Error(l.product.title + ' has only ' + l.product.stock + ' left.');
+      if (numOr(l.qty, 0) > numOr(l.product.stock, 0)) {
+        throw new Error(l.product.title + ' has only ' + numOr(l.product.stock, 0) + ' left.');
       }
     }
     const normalizedMode = paymentMode === 'COD' ? 'COD' : 'ONLINE';
     const t = totals(normalizedMode);
-    const inter = String(address.state || '').trim().toLowerCase() !== String((window.CONFIG && CONFIG.SELLER_STATE) || 'Haryana').trim().toLowerCase();
+    const sellerState = String(cfg().SELLER_STATE || 'Haryana').trim().toLowerCase();
+    const inter = String((address && address.state) || '').trim().toLowerCase() !== sellerState;
+
     const items = lines.map((l) => {
       const p = l.product;
-      const qty = Number(l.qty) || 1;
-      const lineTotal = r2((Number(p.price) || 0) * qty);
-      const rate = Number(p.gst) || 0;
+      const qty = Math.max(1, numOr(l.qty, 1));
+      const unitPrice = numOr(p.price, 0);
+      const lineTotal = r2(unitPrice * qty);
+      const rate = numOr(p.gst, 0);
       const taxable = r2(lineTotal / (1 + rate / 100));
       const gst = r2(lineTotal - taxable);
       return {
         id: p.id,
-        sku: p.sku,
-        hsn: p.hsn,
-        title: p.title,
-        size: l.size,
-        color: l.color,
+        sku: p.sku || '',
+        hsn: p.hsn || '',
+        title: p.title || '',
+        size: l.size || '',
+        color: l.color || '',
         qty,
-        unitPrice: Number(p.price) || 0,
-        customShipping: Number(p.customShipping) || 0,
+        unitPrice,
+        customShipping: numOr(p.customShipping, 0),
         gstRate: rate,
         taxable,
         gst,
@@ -425,7 +468,8 @@ const Store = (() => {
         igst: inter ? gst : 0
       };
     });
-    const sRate = Math.max(0, ...items.map((i) => i.gstRate));
+
+    const sRate = items.length ? Math.max(0, ...items.map((i) => i.gstRate)) : 0;
     const chg = r2(t.shipping + t.codFee);
     const chgTaxable = r2(chg / (1 + sRate / 100));
     const chgGst = r2(chg - chgTaxable);
@@ -438,7 +482,7 @@ const Store = (() => {
       date: now,
       status: 'Order Placed',
       timeline: ['Order Placed (' + new Date().toLocaleDateString('en-IN') + ')'],
-      address,
+      address: clean(address || {}),
       paymentMode: normalizedMode,
       paymentRef: paymentRef || '',
       items,
@@ -461,7 +505,8 @@ const Store = (() => {
       restocked: false
     };
 
-    const mobileHash = await sha256(String(address.mobile || '').trim());
+    const mobileDigits = String((address && address.mobile) || '').replace(/\D/g, '');
+    const mobileHash = await sha256(mobileDigits);
     const trackDoc = (o) => ({
       id: o.id,
       mobileHash,
@@ -471,8 +516,8 @@ const Store = (() => {
       awb: o.awb,
       items: o.items.map((i) => ({ title: i.title, size: i.size, color: i.color, qty: i.qty })),
       total: o.total,
-      city: address.city,
-      state: address.state,
+      city: (address && address.city) || '',
+      state: (address && address.state) || '',
       date: o.date
     });
 
@@ -481,7 +526,7 @@ const Store = (() => {
       order.mobileHash = mobileHash;
       lines.forEach((l) => {
         const p = cache.products.find((x) => x.id === l.id);
-        if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - (Number(l.qty) || 0));
+        if (p) p.stock = Math.max(0, numOr(p.stock, 0) - numOr(l.qty, 0));
       });
       ldb.orders.unshift(order);
       localSave();
@@ -495,7 +540,7 @@ const Store = (() => {
           b.set(fb.db.collection('tracking').doc(order.id), clean(trackDoc(order)));
           lines.forEach((l) => {
             b.update(fb.db.collection('products').doc(l.id), {
-              stock: firebase.firestore.FieldValue.increment(-(Number(l.qty) || 0))
+              stock: window.firebase.firestore.FieldValue.increment(-numOr(l.qty, 0))
             });
           });
           await b.commit();
@@ -512,7 +557,7 @@ const Store = (() => {
       }
       lines.forEach((l) => {
         const p = cache.products.find((x) => x.id === l.id);
-        if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - (Number(l.qty) || 0));
+        if (p) p.stock = Math.max(0, numOr(p.stock, 0) - numOr(l.qty, 0));
       });
     }
     cart.clear();
@@ -521,14 +566,19 @@ const Store = (() => {
 
   // Live Blue Dart auto-refresh when customer opens /track
   async function liveBlueDartPull(doc) {
-    if (!doc || !doc.awb || !(window.CONFIG && CONFIG.WORKER_URL)) return doc;
+    const workerUrl = cfg().WORKER_URL;
+    if (!doc || !doc.awb || !workerUrl) return doc;
     if (['Delivered', 'Returned', 'Cancelled'].includes(doc.status)) return doc;
     try {
-      const r = await fetch(String(CONFIG.WORKER_URL).replace(/\/$/, '') + '/bluedart-track', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ awbs: [doc.awb] })
-      });
+      const r = await withTimeout(
+        fetch(String(workerUrl).replace(/\/+$/, '') + '/bluedart-track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ awbs: [doc.awb] })
+        }),
+        6000,
+        'Courier tracking'
+      );
       const d = await r.json();
       const tr = d && d.results && d.results[doc.awb];
       if (!tr || !tr.status) return doc;
@@ -552,8 +602,9 @@ const Store = (() => {
   async function track(orderId, mobile) {
     await init();
     const id = String(orderId || '').trim().toUpperCase();
-    const mh = await sha256(String(mobile || '').trim());
-    if (!id || !mh) return null;
+    const digits = String(mobile || '').replace(/\D/g, '');
+    if (!id || !digits) return null;
+    const mh = await sha256(digits);
     if (MODE === 'local') {
       const o = (ldb.orders || []).find((x) => String(x.id || '').toUpperCase() === id && x.mobileHash === mh);
       if (!o) return null;
@@ -582,11 +633,11 @@ const Store = (() => {
   async function sendMessage(m) {
     await init();
     const doc = {
-      name: m.name,
-      email: m.email,
-      phone: m.phone || '',
-      orderId: m.orderId || '',
-      message: m.message,
+      name: String((m && m.name) || '').trim(),
+      email: String((m && m.email) || '').trim(),
+      phone: String((m && m.phone) || '').trim(),
+      orderId: String((m && m.orderId) || '').trim(),
+      message: String((m && m.message) || '').trim(),
       date: new Date().toISOString(),
       read: false
     };
@@ -635,7 +686,8 @@ const Store = (() => {
       await ensureAuth();
       if (MODE === 'firebase') {
         const u = fb && fb.user;
-        return !!u && String(u.email || '').toLowerCase() === String((window.CONFIG && CONFIG.ADMIN_EMAIL) || '').toLowerCase();
+        const adminEmail = String(cfg().ADMIN_EMAIL || '').trim().toLowerCase();
+        return !!u && !!adminEmail && String(u.email || '').toLowerCase() === adminEmail;
       }
       return sessionStorage.getItem(SKEY) === '1';
     },
@@ -646,10 +698,16 @@ const Store = (() => {
       cache.products = s.docs.map((d) => ({ id: d.id, ...d.data() }));
       return cache.products;
     },
-    async saveProduct(p) {
+    async saveProduct(rawProd) {
       await init();
+      const p = clone(rawProd || {});
       p.id = p.id || 'LM-' + Date.now().toString(36).toUpperCase();
-      p.images = (p.images || []).slice(0, 4);
+      p.price = numOr(p.price, 0);
+      p.mrp = numOr(p.mrp, p.price);
+      p.gst = numOr(p.gst, 0);
+      p.stock = Math.max(0, numOr(p.stock, 0));
+      p.customShipping = numOr(p.customShipping, 0);
+      p.images = (Array.isArray(p.images) ? p.images : []).filter(Boolean).slice(0, 4);
       p.createdAt ||= new Date().toISOString();
       if (MODE === 'local') {
         const i = ldb.products.findIndex((x) => x.id === p.id);
@@ -678,7 +736,7 @@ const Store = (() => {
     },
     async saveSettings(s) {
       await init();
-      cache.settings = { ...cache.settings, ...s };
+      cache.settings = { ...cache.settings, ...(s || {}) };
       if (MODE === 'local') {
         ldb.settings = cache.settings;
         localSave();
@@ -692,13 +750,14 @@ const Store = (() => {
       const s = await fb.db.collection('orders').orderBy('date', 'desc').limit(1000).get();
       return s.docs.map((d) => d.data());
     },
-    async updateOrder(order, patch, extraNote) {
+    async updateOrder(order, patch = {}, extraNote = '') {
       await init();
-      const o = clone(order);
+      const o = clone(order || {});
+      const pPatch = patch && typeof patch === 'object' ? patch : {};
       o.timeline = [...(o.timeline || [])];
-      if (patch.status && patch.status !== o.status) {
-        o.timeline.push(patch.status + ' (' + new Date().toLocaleDateString('en-IN') + ')');
-        if (patch.status === 'Returned' && !o.isReturn) {
+      if (pPatch.status && pPatch.status !== o.status) {
+        o.timeline.push(pPatch.status + ' (' + new Date().toLocaleDateString('en-IN') + ')');
+        if (pPatch.status === 'Returned' && !o.isReturn) {
           o.isReturn = true;
           o.returnDate = new Date().toISOString();
         }
@@ -706,7 +765,7 @@ const Store = (() => {
       if (extraNote && !o.timeline.includes(extraNote)) {
         o.timeline.push(extraNote);
       }
-      Object.assign(o, patch);
+      Object.assign(o, pPatch);
       const restock = (o.status === 'Cancelled' || o.status === 'Returned') && o.stockDeducted && !o.restocked;
       if (restock) o.restocked = true;
 
@@ -715,9 +774,9 @@ const Store = (() => {
         if (i > -1) ldb.orders[i] = o;
         else ldb.orders.unshift(o);
         if (restock) {
-          o.items.forEach((it) => {
+          (o.items || []).forEach((it) => {
             const p = ldb.products.find((x) => x.id === it.id);
-            if (p) p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 0);
+            if (p) p.stock = numOr(p.stock, 0) + numOr(it.qty, 0);
           });
         }
         localSave();
@@ -731,9 +790,9 @@ const Store = (() => {
           awb: o.awb
         }));
         if (restock) {
-          o.items.forEach((it) => {
+          (o.items || []).forEach((it) => {
             b.update(fb.db.collection('products').doc(it.id), {
-              stock: firebase.firestore.FieldValue.increment(Number(it.qty) || 0)
+              stock: window.firebase.firestore.FieldValue.increment(numOr(it.qty, 0))
             });
           });
         }
