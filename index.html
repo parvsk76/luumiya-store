@@ -33,10 +33,8 @@
 <link rel="shortcut icon" href="/favicon-96x96.png" type="image/png">
 <link rel="apple-touch-icon" sizes="96x96" href="/favicon-96x96.png">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap">
+<link rel="preload" as="image" href="/images/products/LM-KURTA-1.jpg" fetchpriority="high">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap"></noscript>
 
@@ -54,7 +52,8 @@
     gap: 12px;
     align-items: end;
     height: 360px;
-    contain: layout style;
+    min-height: 360px;
+    contain: strict;
   }
   .arches .arch {
     position: relative;
@@ -93,17 +92,21 @@
     color: #ffffff !important;
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
     display: block;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   }
   .arches .arch strong {
+    font-weight: 700;
     line-height: 1.25;
-    min-height: 1.25em;
+    height: 1.25em;
+    overflow: hidden;
   }
   .arches .arch span {
     font-size: 0.84rem;
     line-height: 1.35;
-    min-height: 1.35em;
+    height: 1.35em;
     min-width: 78px;
     white-space: nowrap;
+    overflow: hidden;
   }
   .values h3.val-h {
     font-size: 1.05rem;
@@ -191,8 +194,14 @@
     font-weight: 700;
     margin: 0 0 12px;
   }
-  @media (max-width: 520px) {
-    .arches { height: 260px; gap: 8px; }
+  @media (max-width: 1020px) {
+    .arches { height: 320px; min-height: 320px; }
+    .arches .arch:nth-child(1) { height: 268px; }
+    .arches .arch:nth-child(2) { height: 320px; }
+    .arches .arch:nth-child(3) { height: 232px; }
+  }
+  @media (max-width: 620px) {
+    .arches { height: 260px; min-height: 260px; gap: 8px; }
     .arches .arch { padding: 14px 8px 14px; }
     .arches .arch:nth-child(1) { height: 220px; }
     .arches .arch:nth-child(2) { height: 260px; }
