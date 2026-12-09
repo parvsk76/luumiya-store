@@ -45,9 +45,11 @@ const UI = (() => {
   }
 
   /* Product image / fallback illustration */
-  function art(p, idx = 0) {
+  function art(p, idx = 0, eager = false) {
     if (p && Array.isArray(p.images) && p.images[idx]) {
-      return `<img src="${esc(p.images[idx])}" alt="${esc(p.title || 'Product')}${idx ? ' (view ' + (idx + 1) + ')' : ''}" loading="lazy" decoding="async">`;
+      const loadAttr = eager ? 'eager' : 'lazy';
+      const prioAttr = eager ? ' fetchpriority="high"' : '';
+      return `<img src="${esc(p.images[idx])}" alt="${esc(p.title || 'Product')}${idx ? ' (view ' + (idx + 1) + ')' : ''}" width="600" height="600" loading="${loadAttr}" decoding="async"${prioAttr}>`;
     }
     const c = (p && p.category) || 'Product';
     const t = (p && p.title) || '';
@@ -71,15 +73,15 @@ const UI = (() => {
         <path d="M168 262 L196 300 M205 252 L228 288" stroke="#C7A46A" stroke-width="5" fill="none"/>
         <path d="M54 358 H354 V382 Q354 394 342 394 H66 Q54 394 54 382 Z" fill="#F7F0E4" stroke="#C7A46A" stroke-width="3"/>`;
     }
-    return `<svg viewBox="0 0 400 500" role="img" aria-label="${esc(c)} product illustration" preserveAspectRatio="xMidYMid slice"><rect width="400" height="500" fill="${bg}"/><circle cx="200" cy="230" r="170" fill="#fff" opacity=".35"/>${body}</svg>`;
+    return `<svg viewBox="0 0 400 500" width="400" height="500" role="img" aria-label="${esc(c)} product illustration" preserveAspectRatio="xMidYMid slice"><rect width="400" height="500" fill="${bg}"/><circle cx="200" cy="230" r="170" fill="#fff" opacity=".35"/>${body}</svg>`;
   }
 
-  function card(p) {
+  function card(p, eager = false) {
     const out = (Number(p && p.stock) || 0) < 1;
     const off = pct(p);
     const prefix = uiState.root || '';
     return `<a class="pcard" href="${prefix}product.html?id=${encodeURIComponent(p.id)}">
-      <div class="img">${art(p)}${out ? '<span class="tag out">Sold out</span>' : (off >= 5 ? `<span class="tag">${off}% off</span>` : '')}</div>
+      <div class="img">${art(p, 0, eager)}${out ? '<span class="tag out">Sold out</span>' : (off >= 5 ? `<span class="tag">${off}% off</span>` : '')}</div>
       <div><span class="cat">${esc(p.category)}</span><h3>${esc(p.title)}</h3></div>
       <div class="price"><b>${INR(p.price)}</b>${Number(p.mrp) > Number(p.price) ? `<s>${INR(p.mrp)}</s>` : ''}</div>
     </a>`;
@@ -130,11 +132,9 @@ const UI = (() => {
     const st = s || {};
     const p = $('.announce p');
     const bar = (p && p.parentElement) || $('.announce');
-    if (p && st.announcement) {
-      p.textContent = st.announcement;
-      if (bar) bar.hidden = false;
-    } else if (bar) {
-      bar.hidden = true;
+    if (bar) bar.hidden = false;
+    if (p && typeof st.announcement === 'string' && st.announcement.trim()) {
+      p.textContent = st.announcement.trim();
     }
   }
 
