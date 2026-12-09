@@ -187,8 +187,16 @@
   var timer = null;
   var watching = false;
 
+  function runWhenIdle(fn, fallbackMs) {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(function () { fn(); }, { timeout: fallbackMs || 2000 });
+    } else {
+      setTimeout(fn, fallbackMs || 1500);
+    }
+  }
+
   function watch() {
-    check();
+    runWhenIdle(check, 1500);
     if (watching) return;
     watching = true;
     window.addEventListener('online', check);
@@ -258,7 +266,12 @@
   function scheduleBanner() {
     if (bannerScheduled || state || (document.body && document.body.hasAttribute('data-noconsent'))) return;
     bannerScheduled = true;
+    var timerId = null;
     var trigger = function () {
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
       window.removeEventListener('pointerdown', trigger);
       window.removeEventListener('keydown', trigger);
       window.removeEventListener('scroll', trigger);
@@ -267,7 +280,9 @@
     window.addEventListener('pointerdown', trigger, { once: true, passive: true });
     window.addEventListener('keydown', trigger, { once: true, passive: true });
     window.addEventListener('scroll', trigger, { once: true, passive: true });
-    setTimeout(trigger, 3200);
+    timerId = setTimeout(function () {
+      runWhenIdle(trigger, 1000);
+    }, 6500);
   }
 
   function openModal() {
