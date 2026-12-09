@@ -1,0 +1,21 @@
+# LUUMIYA
+> Skincare, breathable cotton garments and everyday footwear in India, operated by Vaani Trading (Hansi, Haryana). All prices include GST.
+
+## Storefront & Shopping
+- [All Products](https://luumiya.com/shop): Complete catalog with category, sort and search filters
+- [Skincare](https://luumiya.com/shop?cat=Cosmetics): Daily cleansers, serums, gels and skincare combos
+- [Garments](https://luumiya.com/shop?cat=Garments): Breathable cotton kurtas and everyday apparel
+- [Footwear](https://luumiya.com/shop?cat=Footwear): Lightweight sneakers and comfortable slides
+- [Size Guide](https://luumiya.com/size-guide): Body and footwear measurement charts
+- [Track Order](https://luumiya.com/track): Track shipments using Order ID and mobile number
+
+## Buying Guides
+- [Skincare Routine for Indian Climate](https://luumiya.com/guides/skincare-routine-indian-climate)
+- [Choosing a Kurta: Fit, Fabric & Care](https://luumiya.com/guides/choosing-kurta-fit-and-fabric)
+- [Sneaker Fit & Care](https://luumiya.com/guides/sneaker-fit-and-care)
+
+## Policies & Support
+- [Shipping Policy](https://luumiya.com/pages/shipping-policy): Free shipping above ₹999, ₹49 flat below ₹999, 1–3 day dispatch
+- [Refunds & Returns](https://luumiya.com/pages/refund-policy): 7-day returns/exchanges on unused garments and footwear
+- [FAQ](https://luumiya.com/faq): Common questions on accounts, GST pricing, COD and sizing
+- [Contact & Grievance Officer](https://luumiya.com/pages/contact): Support contact details
