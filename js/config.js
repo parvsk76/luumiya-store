@@ -51,3 +51,6 @@ if (!window.DEFAULT_SETTINGS) {
     returnDays: 7
   };
 }
+
+var CONFIG = window.CONFIG;
+var DEFAULT_SETTINGS = window.DEFAULT_SETTINGS;
