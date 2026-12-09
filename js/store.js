@@ -547,7 +547,15 @@ const Store = (() => {
     async logout() { sessionStorage.removeItem(SKEY); if (fb && fb.auth) await fb.auth.signOut(); },
     async isAuthed() {
       await ensureAuth();
-      if (MODE === 'firebase') { const u = fb.user; return !!u && String(u.email || '').toLowerCase() === String(CONFIG.ADMIN_EMAIL).toLowerCase(); }
+      if (MODE === 'firebase') {
+        const u = fb && fb.user;
+        const allowed = []
+          .concat(CONFIG.ADMIN_EMAILS || [])
+          .concat(CONFIG.ADMIN_EMAIL || [])
+          .map((e) => String(e || '').trim().toLowerCase())
+          .filter(Boolean);
+        return !!u && !!u.email && allowed.includes(String(u.email).trim().toLowerCase());
+      }
       return sessionStorage.getItem(SKEY) === '1';
     },
     async allProducts() {
