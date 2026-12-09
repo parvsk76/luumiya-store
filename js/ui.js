@@ -1,61 +1,24 @@
 /* Shared UI helpers: runs on every page (storefront, policies, guides). */
 const UI = (() => {
-  const $ = (s, r = document) => (r || document).querySelector(s);
-  const $$ = (s, r = document) => Array.from((r || document).querySelectorAll(s));
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const INR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[c]));
-
-  const pct = (p) => {
-    const price = Number(p && p.price);
-    const mrp = Number(p && p.mrp);
-    if (!mrp || mrp <= 0 || !Number.isFinite(price) || !Number.isFinite(mrp) || price >= mrp) return 0;
-    return Math.max(0, Math.round((1 - price / mrp) * 100));
-  };
-
-  const STATES = [
-    'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar',
-    'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa',
-    'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka',
-    'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
-    'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim',
-    'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
-  ];
-
-  const uiState = { root: '' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pct = (p) => Math.max(0, Math.round((1 - p.price / p.mrp) * 100));
+  const STATES = ['Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'];
 
   function toast(msg) {
     let el = $('#toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'toast';
-      el.setAttribute('role', 'status');
-      el.setAttribute('aria-live', 'polite');
-      document.body.appendChild(el);
-    }
-    el.textContent = String(msg ?? '');
-    el.classList.add('show');
-    clearTimeout(toast.t);
-    toast.t = setTimeout(() => el.classList.remove('show'), 2400);
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
   /* Product image / fallback illustration */
-  function art(p, idx = 0, eager = false) {
-    if (p && Array.isArray(p.images) && p.images[idx]) {
-      const loadAttr = eager ? 'eager' : 'lazy';
-      const prioAttr = eager ? ' fetchpriority="high"' : '';
-      return `<img src="${esc(p.images[idx])}" alt="${esc(p.title || 'Product')}${idx ? ' (view ' + (idx + 1) + ')' : ''}" width="600" height="600" loading="${loadAttr}" decoding="async"${prioAttr}>`;
-    }
-    const c = (p && p.category) || 'Product';
-    const t = (p && p.title) || '';
-    let bg = '#EBD9DE';
-    let body = '';
-
+  function art(p, idx = 0) {
+    if (p.images && p.images[idx]) return `<img src="${esc(p.images[idx])}" alt="${esc(p.title)}${idx ? ' (view ' + (idx + 1) + ')' : ''}" loading="lazy" decoding="async">`;
+    const c = p.category, t = p.title || '';
+    let bg = '#EBD9DE', body = '';
     if (c === 'Cosmetics') {
       bg = '#EBD9DE';
       body = `<rect x="165" y="110" width="70" height="40" rx="8" fill="#1B1222"/><rect x="190" y="70" width="20" height="46" rx="6" fill="#43264F"/>
@@ -73,169 +36,86 @@ const UI = (() => {
         <path d="M168 262 L196 300 M205 252 L228 288" stroke="#C7A46A" stroke-width="5" fill="none"/>
         <path d="M54 358 H354 V382 Q354 394 342 394 H66 Q54 394 54 382 Z" fill="#F7F0E4" stroke="#C7A46A" stroke-width="3"/>`;
     }
-    return `<svg viewBox="0 0 400 500" width="400" height="500" role="img" aria-label="${esc(c)} product illustration" preserveAspectRatio="xMidYMid slice"><rect width="400" height="500" fill="${bg}"/><circle cx="200" cy="230" r="170" fill="#fff" opacity=".35"/>${body}</svg>`;
+    return `<svg viewBox="0 0 400 500" role="img" aria-label="${esc(c)} product illustration" preserveAspectRatio="xMidYMid slice"><rect width="400" height="500" fill="${bg}"/><circle cx="200" cy="230" r="170" fill="#fff" opacity=".35"/>${body}</svg>`;
   }
 
-  function card(p, eager = false) {
-    const out = (Number(p && p.stock) || 0) < 1;
-    const off = pct(p);
-    const prefix = uiState.root || '';
-    return `<a class="pcard" href="${prefix}product.html?id=${encodeURIComponent(p.id)}">
-      <div class="img">${art(p, 0, eager)}${out ? '<span class="tag out">Sold out</span>' : (off >= 5 ? `<span class="tag">${off}% off</span>` : '')}</div>
+  function card(p) {
+    const out = p.stock < 1, off = pct(p);
+    return `<a class="pcard" href="product.html?id=${encodeURIComponent(p.id)}">
+      <div class="img">${art(p)}${out ? '<span class="tag out">Sold out</span>' : (off >= 5 ? `<span class="tag">${off}% off</span>` : '')}</div>
       <div><span class="cat">${esc(p.category)}</span><h3>${esc(p.title)}</h3></div>
-      <div class="price"><b>${INR(p.price)}</b>${Number(p.mrp) > Number(p.price) ? `<s>${INR(p.mrp)}</s>` : ''}</div>
+      <div class="price"><b>${INR(p.price)}</b>${p.mrp > p.price ? `<s>${INR(p.mrp)}</s>` : ''}</div>
     </a>`;
   }
 
   function cartCount() {
-    try {
-      const items = JSON.parse(localStorage.getItem('luumiya_cart_v2') || '[]');
-      return Array.isArray(items) ? items.reduce((a, b) => a + (Number(b && b.qty) || 0), 0) : 0;
-    } catch (_) {
-      return 0;
-    }
+    try { return JSON.parse(localStorage.getItem('luumiya_cart_v2') || '[]').reduce((a, b) => a + b.qty, 0); } catch (_) { return 0; }
   }
-
-  function refreshBag() {
-    const count = cartCount();
-    $$('#cartCount').forEach((el) => { el.textContent = count; });
-  }
+  function refreshBag() { $$('#cartCount').forEach((el) => { el.textContent = cartCount(); }); }
 
   function fillConfig() {
-    const cfg = window.CONFIG || {};
     $$('[data-cfg]').forEach((el) => {
-      const v = cfg[el.dataset.cfg];
-      if (v) {
-        el.textContent = v;
-      } else {
-        const row = el.closest('[data-cfg-row]');
-        if (row) row.hidden = true;
-      }
+      const v = (window.CONFIG || {})[el.dataset.cfg];
+      if (v) el.textContent = v;
+      else { const row = el.closest('[data-cfg-row]'); if (row) row.hidden = true; }
     });
-    $$('a[data-cfg-mail]').forEach((a) => {
-      const v = cfg[a.dataset.cfgMail];
-      if (v) {
-        a.href = 'mailto:' + v;
-        a.textContent = v;
-      }
-    });
-    $$('a[data-cfg-tel]').forEach((a) => {
-      const v = cfg[a.dataset.cfgTel];
-      if (v) {
-        a.href = 'tel:' + String(v).replace(/[^+\d]/g, '');
-        a.textContent = v;
-      }
-    });
+    $$('a[data-cfg-mail]').forEach((a) => { const v = CONFIG[a.dataset.cfgMail]; if (v) { a.href = 'mailto:' + v; a.textContent = v; } });
+    $$('a[data-cfg-tel]').forEach((a) => { const v = CONFIG[a.dataset.cfgTel]; if (v) { a.href = 'tel:' + v.replace(/[^+\d]/g, ''); a.textContent = v; } });
   }
 
   function applySettings(s) {
-    const st = s || {};
-    const p = $('.announce p');
-    const bar = (p && p.parentElement) || $('.announce');
-    if (bar) bar.hidden = false;
-    if (p && typeof st.announcement === 'string' && st.announcement.trim()) {
-      p.textContent = st.announcement.trim();
-    }
+    const a = $('.announce p'); if (a && s.announcement) a.textContent = s.announcement; else if (a && !s.announcement) a.parentElement.hidden = true;
   }
 
   function jsonLd(obj) {
     let el = $('#ld-dyn');
-    if (!el) {
-      el = document.createElement('script');
-      el.type = 'application/ld+json';
-      el.id = 'ld-dyn';
-      document.head.appendChild(el);
-    }
+    if (!el) { el = document.createElement('script'); el.type = 'application/ld+json'; el.id = 'ld-dyn'; document.head.appendChild(el); }
     el.textContent = JSON.stringify(obj);
   }
-
   function setMeta(title, desc) {
     if (title) document.title = title;
-    if (desc) {
-      const m = $('meta[name="description"]');
-      if (m) m.content = desc;
-    }
+    if (desc) { const m = $('meta[name="description"]'); if (m) m.content = desc; }
   }
 
   /* ----- Consent + AdSense ----- */
   /* Consent is handled by js/consent.js (banner, Google Consent Mode, reminders). */
   const getConsent = () => {
-    const st = window.LuumiyaConsent && typeof window.LuumiyaConsent.get === 'function' ? window.LuumiyaConsent.get() : null;
+    const st = window.LuumiyaConsent && window.LuumiyaConsent.get();
     if (st) return st.ads ? 'all' : 'essential';
-    try {
-      return window.LuumiyaConsent ? null : localStorage.getItem('luumiya_consent');
-    } catch (_) {
-      return null;
-    }
+    try { return window.LuumiyaConsent ? null : localStorage.getItem('luumiya_consent'); } catch (_) { return null; }
   };
-
   let adsLoaded = false;
   function loadAds() {
-    const cfg = window.CONFIG || {};
     const slots = $$('.ad[data-ad]');
-    if (adsLoaded || !cfg.ADSENSE_CLIENT || !slots.length || !getConsent()) return;
+    if (adsLoaded || !CONFIG.ADSENSE_CLIENT || !slots.length || !getConsent()) return;
     adsLoaded = true;
     window.adsbygoogle = window.adsbygoogle || [];
     if (getConsent() === 'essential') window.adsbygoogle.requestNonPersonalizedAds = 1;
-    const s = document.createElement('script');
-    s.async = true;
-    s.crossOrigin = 'anonymous';
-    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(cfg.ADSENSE_CLIENT);
+    const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(CONFIG.ADSENSE_CLIENT);
     document.head.appendChild(s);
     slots.forEach((el) => {
-      if (!cfg.ADSENSE_SLOT) return;
+      if (!CONFIG.ADSENSE_SLOT) return;
       el.hidden = false;
-      el.insertAdjacentHTML('beforeend', `<ins class="adsbygoogle" style="display:block" data-ad-client="${esc(cfg.ADSENSE_CLIENT)}" data-ad-slot="${esc(cfg.ADSENSE_SLOT)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`);
+      el.insertAdjacentHTML('beforeend', `<ins class="adsbygoogle" style="display:block" data-ad-client="${esc(CONFIG.ADSENSE_CLIENT)}" data-ad-slot="${esc(CONFIG.ADSENSE_SLOT)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`);
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
     });
   }
 
   function boot() {
-    const cfg = window.CONFIG || {};
-    uiState.root = (document.body && document.body.dataset && document.body.dataset.root) || '';
-    fillConfig();
-    refreshBag();
-    if (cfg.ADSENSE_CLIENT && !document.querySelector('meta[name="google-adsense-account"]')) {
-      const m = document.createElement('meta');
-      m.name = 'google-adsense-account';
-      m.content = cfg.ADSENSE_CLIENT;
-      document.head.appendChild(m);
-    }
+    UI.root = document.body.dataset.root || '';
+    fillConfig(); refreshBag();
+    if (CONFIG.ADSENSE_CLIENT && !document.querySelector('meta[name="google-adsense-account"]')) { const m = document.createElement('meta'); m.name = 'google-adsense-account'; m.content = CONFIG.ADSENSE_CLIENT; document.head.appendChild(m); }
     window.addEventListener('cart:change', refreshBag);
     window.addEventListener('storage', refreshBag);
-    const mb = $('.menu-btn');
-    const nav = $('#primaryNav');
-    if (mb && nav) {
-      mb.addEventListener('click', () => {
-        const o = nav.classList.toggle('open');
-        mb.setAttribute('aria-expanded', o);
-      });
-    }
-    const cur = document.body && document.body.dataset && document.body.dataset.nav;
-    if (cur) {
-      $$('#primaryNav a[data-nav="' + cur + '"]').forEach((a) => a.setAttribute('aria-current', 'page'));
-    }
+    const mb = $('.menu-btn'), nav = $('#primaryNav');
+    if (mb && nav) mb.addEventListener('click', () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', o); });
+    const cur = document.body.dataset.nav;
+    if (cur) $$('#primaryNav a[data-nav="' + cur + '"]').forEach((a) => a.setAttribute('aria-current', 'page'));
     window.addEventListener('luumiya:consent', loadAds);
     loadAds();
   }
-
   document.addEventListener('DOMContentLoaded', boot);
 
-  return {
-    $,
-    $$,
-    INR,
-    esc,
-    pct,
-    toast,
-    art,
-    card,
-    STATES,
-    refreshBag,
-    applySettings,
-    jsonLd,
-    setMeta,
-    get root() { return uiState.root; },
-    set root(v) { uiState.root = v || ''; }
-  };
+  return { $, $$, INR, esc, pct, toast, art, card, STATES, refreshBag, applySettings, jsonLd, setMeta, root: '' };
 })();
