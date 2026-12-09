@@ -86,3 +86,13 @@ Ads sirf Home, Shop, About, FAQ, Size guide aur Guides par aate hain; cart/check
 - Order total browser me banta hai; admin me har order ka amount dekhte rahein (small-shop level risk).
 - Admin panel ko sirf `ADMIN_EMAIL` wala account khol sakta hai; Firestore rules server-side bhi yahi check karte hain.
 - Browser (demo) mode me Google sign-in simulate hota hai aur data sirf usi browser me rehta hai.
+
+
+## Hosting, SEO and AdSense notes (updated)
+
+- **Hosting:** Cloudflare Pages (code on GitHub). Cloudflare serves clean URLs, so all canonicals, sitemap entries and internal links are extensionless (`/shop`, not `/shop.html`). Keep new links in this form to avoid double indexing.
+- **Do not re-run `tools/build_pages.py`:** the HTML pages were edited by hand (content, FAQs, schema) and the generator would overwrite them.
+- **Consent and reminders:** `js/consent.js` provides the cookie banner (Google Consent Mode v2, denied by default), a settings modal and twice-daily (morning/evening) browser reminders via `sw.js`. Reminders only fire while the site is open. The footer link "Cookie settings" reopens the preferences.
+- **AdSense:** set `ADSENSE_CLIENT` and `ADSENSE_SLOT` in `js/config.js`, and add your publisher line to `ads.txt`. Ads load only after consent. For EEA/UK personalised ads, use a certified CMP (for example Google Funding Choices); the built-in banner is not certified.
+- **Sitemap:** product pages come from Firestore and are not listed in `sitemap.xml`; each `/product?id=` page sets its own canonical in JS.
+- **Review before launch:** legal text (governing law, grievance officer), phone number and GSTIN in `js/config.js`.

@@ -252,6 +252,11 @@
               <p>${p.returnable ? `You can return or exchange this item within ${retDays} days of delivery if it is unused, unwashed and has its original tags.` : 'For hygiene reasons this item cannot be returned once opened, unless it arrives damaged, defective or incorrect.'} Read the full <a href="pages/refund-policy.html">Refund and Returns Policy</a>.</p></div></details>
           </div>`;
         UI.setMeta(p.title + ' | LUUMIYA', p.desc.slice(0, 155));
+        try { /* each product gets its own canonical URL so /product?id=... pages are not merged into one */
+          const cu = ((window.CONFIG && CONFIG.SITE_URL) || 'https://luumiya.com') + '/product?id=' + encodeURIComponent(p.id);
+          const c = document.querySelector('link[rel="canonical"]'); if (c) c.href = cu;
+          const og = document.querySelector('meta[property="og:url"]'); if (og) og.content = cu;
+        } catch (_) {}
         UI.jsonLd({
           '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.desc, sku: p.sku,
           brand: { '@type': 'Brand', name: 'LUUMIYA' },

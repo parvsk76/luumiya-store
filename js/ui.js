@@ -78,17 +78,12 @@ const UI = (() => {
   }
 
   /* ----- Consent + AdSense ----- */
-  const CK = 'luumiya_consent';
-  const getConsent = () => { try { return localStorage.getItem(CK); } catch (_) { return null; } };
-  function setConsent(v) { try { localStorage.setItem(CK, v); } catch (_) {} }
-  function showConsent() {
-    if ($('.consent')) return;
-    const d = document.createElement('div'); d.className = 'consent'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Cookie preferences');
-    d.innerHTML = `<p>We use essential storage to keep your bag and orders working. With your consent, Google AdSense may also use cookies to show ads. See our <a href="${UI.root}pages/cookie-policy.html">Cookie Policy</a>.</p>
-      <div class="row"><button class="btn ghost sm" data-c="essential" type="button">Essential only</button><button class="btn gold sm" data-c="all" type="button">Accept all</button></div>`;
-    d.addEventListener('click', (e) => { const c = e.target.dataset.c; if (c) { setConsent(c); d.remove(); loadAds(); } });
-    document.body.appendChild(d);
-  }
+  /* Consent is handled by js/consent.js (banner, Google Consent Mode, reminders). */
+  const getConsent = () => {
+    const st = window.LuumiyaConsent && window.LuumiyaConsent.get();
+    if (st) return st.ads ? 'all' : 'essential';
+    try { return window.LuumiyaConsent ? null : localStorage.getItem('luumiya_consent'); } catch (_) { return null; }
+  };
   let adsLoaded = false;
   function loadAds() {
     const slots = $$('.ad[data-ad]');
@@ -117,8 +112,8 @@ const UI = (() => {
     if (mb && nav) mb.addEventListener('click', () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', o); });
     const cur = document.body.dataset.nav;
     if (cur) $$('#primaryNav a[data-nav="' + cur + '"]').forEach((a) => a.setAttribute('aria-current', 'page'));
-    $$('[data-consent-reset]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); try { localStorage.removeItem(CK); } catch (_) {} showConsent(); }));
-    if (!getConsent() && document.body.dataset.noconsent === undefined) showConsent(); else loadAds();
+    window.addEventListener('luumiya:consent', loadAds);
+    loadAds();
   }
   document.addEventListener('DOMContentLoaded', boot);
 

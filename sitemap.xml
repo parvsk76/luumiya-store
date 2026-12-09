@@ -2,104 +2,98 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://luumiya.com/</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/shop.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/shop</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/guides.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/guides</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/about.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/about</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/size-guide.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/size-guide</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/faq.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/faq</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/track.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/pages/contact</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://luumiya.com/guides/skincare-routine-indian-climate</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/pages/contact.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/guides/choosing-kurta-fit-and-fabric</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/guides/skincare-routine-indian-climate.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/guides/sneaker-fit-and-care</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/guides/choosing-kurta-fit-and-fabric.html</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://luumiya.com/guides/sneaker-fit-and-care.html</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://luumiya.com/pages/shipping-policy.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/pages/shipping-policy</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/pages/refund-policy.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/pages/refund-policy</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/pages/terms.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/pages/terms</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/pages/privacy-policy.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/pages/privacy-policy</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/pages/cookie-policy.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/pages/cookie-policy</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://luumiya.com/pages/disclaimer.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://luumiya.com/pages/disclaimer</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
 </urlset>
