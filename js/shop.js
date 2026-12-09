@@ -1,8 +1,10 @@
 /* Storefront page logic. Page chosen via <body data-page="...">. */
 (function () {
   const { $, $$, INR, esc, pct, toast, art, card } = UI;
-  const page = document.body.dataset.page;
+  const page = document.body && document.body.dataset ? document.body.dataset.page : '';
   const qs = new URLSearchParams(location.search);
+  const cfg = () => window.CONFIG || {};
+
   const INTRO = {
     Cosmetics: 'Simple skincare built around ingredients you can read on the label. Patch test, use as directed and pair with daily sunscreen.',
     Garments: 'Everyday clothing in breathable cotton, cut for Indian weather and made to last through repeated washing.',
@@ -12,8 +14,8 @@
   const GICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 
   const signInPanel = (title, text) => `<div class="panel" style="margin:36px auto;max-width:460px">
-    <h2 style="margin-top:0">${title}</h2>
-    <p class="muted small">${text}</p>
+    <h2 style="margin-top:0">${esc(title)}</h2>
+    <p class="muted small">${esc(text)}</p>
     <div style="display:flex;gap:8px;margin:16px 0">
       <button class="btn sm" id="tabLogin" type="button" aria-pressed="true">Sign in</button>
       <button class="btn ghost sm" id="tabSignup" type="button" aria-pressed="false">Create account</button>
@@ -70,6 +72,7 @@
   };
 
   const bindSignIn = (root) => {
+    if (!root) return;
     let mode = 'login';
     const gBtn = root.querySelector('#gsign');
     const gErr = root.querySelector('#gerr');
@@ -87,8 +90,8 @@
 
     const setMode = (next) => {
       mode = next;
-      gErr.textContent = '';
-      msgEl.textContent = '';
+      if (gErr) gErr.textContent = '';
+      if (msgEl) msgEl.textContent = '';
       Object.entries(tabs).forEach(([k, el]) => {
         if (!el) return;
         const active = k === mode;
@@ -113,12 +116,12 @@
     if (gBtn) {
       gBtn.addEventListener('click', async () => {
         gBtn.disabled = true;
-        gErr.textContent = '';
-        msgEl.textContent = '';
+        if (gErr) gErr.textContent = '';
+        if (msgEl) msgEl.textContent = '';
         try {
           await Store.Auth.signIn();
         } catch (e) {
-          gErr.textContent = (e && e.message) || 'Google sign-in failed.';
+          if (gErr) gErr.textContent = (e && e.message) || 'Google sign-in failed.';
           gBtn.disabled = false;
         }
       });
@@ -127,26 +130,26 @@
     if (form) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        gErr.textContent = '';
-        msgEl.textContent = '';
+        if (gErr) gErr.textContent = '';
+        if (msgEl) msgEl.textContent = '';
         const name = (root.querySelector('#authName')?.value || '').trim();
         const email = (root.querySelector('#authEmail')?.value || '').trim();
         const pass = passInput ? passInput.value : '';
 
         if (!/^\S+@\S+\.\S+$/.test(email)) {
-          gErr.textContent = 'Please enter a valid email address.';
+          if (gErr) gErr.textContent = 'Please enter a valid email address.';
           return;
         }
         if (mode !== 'reset' && pass.length < 6) {
-          gErr.textContent = 'Password must be at least 6 characters.';
+          if (gErr) gErr.textContent = 'Password must be at least 6 characters.';
           return;
         }
         if (mode === 'signup' && !name) {
-          gErr.textContent = 'Please enter your full name.';
+          if (gErr) gErr.textContent = 'Please enter your full name.';
           return;
         }
 
-        submitBtn.disabled = true;
+        if (submitBtn) submitBtn.disabled = true;
         try {
           if (mode === 'login') {
             await authActions.emailLogin(email, pass);
@@ -154,12 +157,12 @@
             await authActions.emailSignup(name, email, pass);
           } else {
             await authActions.resetPassword(email);
-            msgEl.textContent = 'Password reset link sent to ' + email + '. Check your inbox and spam folder.';
+            if (msgEl) msgEl.textContent = 'Password reset link sent to ' + email + '. Check your inbox and spam folder.';
           }
         } catch (err) {
-          gErr.textContent = (err && err.message) || 'Authentication failed. Please try again.';
+          if (gErr) gErr.textContent = (err && err.message) || 'Authentication failed. Please try again.';
         } finally {
-          submitBtn.disabled = false;
+          if (submitBtn) submitBtn.disabled = false;
         }
       });
     }
@@ -175,7 +178,9 @@
         const list = feat.length ? feat : all.slice(0, 4);
         const featEl = $('#featured');
         if (featEl) {
-          featEl.innerHTML = list.length ? list.map(card).join('') : '<div class="empty" style="grid-column:1/-1">Products are on their way. Please check back soon.</div>';
+          featEl.innerHTML = list.length
+            ? list.map(card).join('')
+            : '<div class="empty" style="grid-column:1/-1">Products are on their way. Please check back soon.</div>';
         }
         $$('[data-count]').forEach((el) => {
           el.textContent = all.filter((p) => p.category === el.dataset.count).length + ' products';
@@ -186,32 +191,110 @@
     },
 
     shop() {
-      const st = { cat: Store.categories().includes(qs.get('cat')) ? qs.get('cat') : 'All', q: qs.get('q') || '', sort: 'featured', stock: false };
+      const st = {
+        cat: Store.categories().includes(qs.get('cat')) ? qs.get('cat') : 'All',
+        q: qs.get('q') || '',
+        sort: 'featured',
+        stock: false
+      };
       const chips = ['All', ...Store.categories()];
+      const chipsEl = $('#chips');
+      const gridEl = $('#grid');
+      const titleEl = $('#shopTitle');
+      const introEl = $('#shopIntro');
+      const countEl = $('#resultCount');
+      const qEl = $('#q');
+      const sortEl = $('#sort');
+      const stockEl = $('#inStock');
+
       const render = () => {
         const all = Store.products();
-        $('#chips').innerHTML = chips.map((c) => `<button class="chip" type="button" data-cat="${c}" aria-pressed="${st.cat === c}">${c}${c === 'All' ? '' : ' (' + all.filter((p) => p.category === c).length + ')'}</button>`).join('');
+        if (chipsEl) {
+          chipsEl.innerHTML = chips
+            .map(
+              (c) =>
+                `<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${st.cat === c}">${esc(c)}${
+                  c === 'All' ? '' : ' (' + all.filter((p) => p.category === c).length + ')'
+                }</button>`
+            )
+            .join('');
+        }
         const q = st.q.toLowerCase().trim();
-        let list = all.filter((p) => (st.cat === 'All' || p.category === st.cat) && (!st.stock || p.stock > 0) &&
-          (!q || [p.title, p.category, p.sku, p.desc].join(' ').toLowerCase().includes(q)));
-        const by = { 'price-asc': (a, b) => a.price - b.price, 'price-desc': (a, b) => b.price - a.price, discount: (a, b) => pct(b) - pct(a) };
+        let list = all.filter(
+          (p) =>
+            (st.cat === 'All' || p.category === st.cat) &&
+            (!st.stock || Number(p.stock) > 0) &&
+            (!q || [p.title, p.category, p.sku, p.desc].filter(Boolean).join(' ').toLowerCase().includes(q))
+        );
+        const by = {
+          'price-asc': (a, b) => Number(a.price) - Number(b.price),
+          'price-desc': (a, b) => Number(b.price) - Number(a.price),
+          discount: (a, b) => pct(b) - pct(a)
+        };
         if (by[st.sort]) list = list.slice().sort(by[st.sort]);
-        $('#grid').innerHTML = list.length ? list.map(card).join('')
-          : `<div class="empty" style="grid-column:1/-1"><h3>No products found</h3><p class="muted">Try another category or clear your search.</p><button class="btn ghost sm" data-reset type="button">Show all products</button></div>`;
-        $('#shopTitle').textContent = st.cat === 'All' ? 'All products' : st.cat;
-        $('#shopIntro').textContent = st.cat === 'All' ? 'Skincare, garments and footwear from LUUMIYA, priced in rupees with GST included.' : INTRO[st.cat];
-        $('#resultCount').textContent = list.length + (list.length === 1 ? ' product' : ' products');
-        UI.setMeta((st.cat === 'All' ? 'Shop' : st.cat) + ' | LUUMIYA', st.cat === 'All' ? null : INTRO[st.cat]);
+        if (gridEl) {
+          gridEl.innerHTML = list.length
+            ? list.map(card).join('')
+            : `<div class="empty" style="grid-column:1/-1"><h3>No products found</h3><p class="muted">Try another category or clear your search.</p><button class="btn ghost sm" data-reset type="button">Show all products</button></div>`;
+        }
+        if (titleEl) titleEl.textContent = st.cat === 'All' ? 'All products' : st.cat;
+        if (introEl) {
+          introEl.textContent =
+            st.cat === 'All'
+              ? 'Skincare, garments and footwear from LUUMIYA, priced in rupees with GST included.'
+              : INTRO[st.cat] || '';
+        }
+        if (countEl) countEl.textContent = list.length + (list.length === 1 ? ' product' : ' products');
+        UI.setMeta(
+          (st.cat === 'All' ? 'Shop' : st.cat) + ' | LUUMIYA',
+          st.cat === 'All' ? null : INTRO[st.cat] || null
+        );
       };
+
       refreshCatalogView = render;
-      $('#q').value = st.q;
-      document.addEventListener('click', (e) => {
-        const c = e.target.closest('[data-cat]'); if (c) { st.cat = c.dataset.cat; history.replaceState(null, '', st.cat === 'All' ? 'shop.html' : '?cat=' + st.cat); render(); }
-        if (e.target.closest('[data-reset]')) { st.cat = 'All'; st.q = ''; $('#q').value = ''; render(); }
-      });
-      $('#q').addEventListener('input', (e) => { st.q = e.target.value; render(); });
-      $('#sort').addEventListener('change', (e) => { st.sort = e.target.value; render(); });
-      $('#inStock').addEventListener('change', (e) => { st.stock = e.target.checked; render(); });
+      if (qEl) {
+        qEl.value = st.q;
+        qEl.addEventListener('input', (e) => {
+          st.q = e.target.value;
+          render();
+        });
+      }
+      if (sortEl) {
+        sortEl.addEventListener('change', (e) => {
+          st.sort = e.target.value;
+          render();
+        });
+      }
+      if (stockEl) {
+        stockEl.addEventListener('change', (e) => {
+          st.stock = e.target.checked;
+          render();
+        });
+      }
+      if (chipsEl) {
+        chipsEl.addEventListener('click', (e) => {
+          const c = e.target.closest('[data-cat]');
+          if (!c) return;
+          st.cat = c.dataset.cat;
+          try {
+            history.replaceState(null, '', st.cat === 'All' ? 'shop.html' : '?cat=' + encodeURIComponent(st.cat));
+          } catch (_) {}
+          render();
+        });
+      }
+      if (gridEl) {
+        gridEl.addEventListener('click', (e) => {
+          if (e.target.closest('[data-reset]')) {
+            st.cat = 'All';
+            st.q = '';
+            if (qEl) qEl.value = '';
+            try {
+              history.replaceState(null, '', 'shop.html');
+            } catch (_) {}
+            render();
+          }
+        });
+      }
       render();
     },
 
@@ -219,72 +302,196 @@
       const renderProduct = () => {
         const p = Store.product(qs.get('id') || '');
         const box = $('#pdp');
-        if (!p) { box.innerHTML = '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; UI.setMeta('Product not found | LUUMIYA'); return; }
-        const sizes = p.sizes || [], colors = p.colors || [], imgs = (p.images || []).filter(Boolean);
-        const left = p.stock;
-        const stockBadge = left < 1 ? '<span class="badge bad">Sold out</span>' : left <= 5 ? `<span class="badge warn">Only ${left} left</span>` : '<span class="badge ok">In stock</span>';
-        const opt = (name, arr, label) => arr.length ? `<fieldset class="opt"><legend>${label}</legend><div class="opts">${arr.map((v, i) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${arr.length === 1 ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div></fieldset>` : '';
-        const retDays = Store.settings().returnDays;
+        if (!box) return;
+        if (!p) {
+          box.innerHTML =
+            '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="shop.html">Continue shopping</a></div>';
+          UI.setMeta('Product not found | LUUMIYA');
+          return;
+        }
+        const sizes = Array.isArray(p.sizes) ? p.sizes : [];
+        const colors = Array.isArray(p.colors) ? p.colors : [];
+        const imgs = (Array.isArray(p.images) ? p.images : []).filter(Boolean);
+        const left = Number(p.stock) || 0;
+        const stockBadge =
+          left < 1
+            ? '<span class="badge bad">Sold out</span>'
+            : left <= 5
+              ? `<span class="badge warn">Only ${left} left</span>`
+              : '<span class="badge ok">In stock</span>';
+        const opt = (name, arr, label) =>
+          arr.length
+            ? `<fieldset class="opt"><legend>${label}</legend><div class="opts">${arr
+                .map(
+                  (v) =>
+                    `<label><input type="radio" name="${name}" value="${esc(v)}" ${
+                      arr.length === 1 ? 'checked' : ''
+                    }><span>${esc(v)}</span></label>`
+                )
+                .join('')}</div></fieldset>`
+            : '';
+        const retDays = Store.settings().returnDays || 7;
+        const siteUrl = cfg().SITE_URL || 'https://luumiya.com';
+
         box.innerHTML = `
           <div class="gallery"><div class="main" id="mainImg">${art(p, 0)}</div>
-            ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((s, i) => `<button type="button" data-i="${i}" aria-label="View photo ${i + 1}" aria-current="${i === 0}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}</div>
+            ${
+              imgs.length > 1
+                ? `<div class="thumbs">${imgs
+                    .map(
+                      (s, i) =>
+                        `<button type="button" data-i="${i}" aria-label="View photo ${i + 1}" aria-current="${
+                          i === 0
+                        }"><img src="${esc(s)}" alt=""></button>`
+                    )
+                    .join('')}</div>`
+                : ''
+            }</div>
           <div>
-            <p class="crumbs"><a href="index.html">Home</a> / <a href="shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></p>
+            <p class="crumbs"><a href="index.html">Home</a> / <a href="shop.html?cat=${encodeURIComponent(
+              p.category
+            )}">${esc(p.category)}</a></p>
             <h1>${esc(p.title)}</h1>
-            <div class="price"><b>${INR(p.price)}</b>${p.mrp > p.price ? `<s>${INR(p.mrp)}</s><span class="off">${pct(p)}% off</span>` : ''}</div>
-            <p class="small muted">MRP inclusive of all taxes (GST ${p.gst}%). ${stockBadge}</p>
+            <div class="price"><b>${INR(p.price)}</b>${
+              Number(p.mrp) > Number(p.price)
+                ? `<s>${INR(p.mrp)}</s><span class="off">${pct(p)}% off</span>`
+                : ''
+            }</div>
+            <p class="small muted">MRP inclusive of all taxes (GST ${esc(p.gst)}%). ${stockBadge}</p>
             <p>${esc(p.desc)}</p>
             <form id="buyForm" novalidate>
               ${opt('size', sizes, 'Size')}${opt('color', colors, 'Colour')}
               <div class="opt"><div class="lbl">Quantity</div>
-                <div class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="${Math.max(1, left)}" value="1" aria-label="Quantity"><button type="button" data-q="1" aria-label="Increase quantity">+</button></div></div>
+                <div class="qty"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="${Math.max(
+                  1,
+                  left
+                )}" value="1" aria-label="Quantity"><button type="button" data-q="1" aria-label="Increase quantity">+</button></div></div>
               <p class="err" id="buyErr" role="alert"></p>
-              <div class="buy"><button class="btn gold" type="submit" data-act="add" ${left < 1 ? 'disabled' : ''}>Add to bag</button><button class="btn" type="submit" data-act="buy" ${left < 1 ? 'disabled' : ''}>Buy now</button></div>
+              <div class="buy"><button class="btn gold" type="submit" data-act="add" ${
+                left < 1 ? 'disabled' : ''
+              }>Add to bag</button><button class="btn" type="submit" data-act="buy" ${
+                left < 1 ? 'disabled' : ''
+              }>Buy now</button></div>
             </form>
-            <div class="assure"><div><b>${Store.settings().freeShipAbove ? 'Free shipping' : 'Shipping'}</b>above ${INR(Store.settings().freeShipAbove)}</div><div><b>${p.returnable ? retDays + '-day returns' : 'Hygiene sealed'}</b>${p.returnable ? 'Unused, with tags' : 'See return policy'}</div><div><b>Secure checkout</b>COD available</div></div>
-            <details class="acc" open><summary>Details</summary><div><ul>${(p.specs || []).map((v) => `<li>${esc(v)}</li>`).join('')}</ul></div></details>
+            <div class="assure"><div><b>${
+              Store.settings().freeShipAbove ? 'Free shipping' : 'Shipping'
+            }</b>above ${INR(Store.settings().freeShipAbove)}</div><div><b>${
+              p.returnable ? retDays + '-day returns' : 'Hygiene sealed'
+            }</b>${p.returnable ? 'Unused, with tags' : 'See return policy'}</div><div><b>Secure checkout</b>COD available</div></div>
+            <details class="acc" open><summary>Details</summary><div><ul>${(Array.isArray(p.specs) ? p.specs : [])
+              .map((v) => `<li>${esc(v)}</li>`)
+              .join('')}</ul></div></details>
             <details class="acc"><summary>Product information</summary><div><table class="spec"><tbody>
               <tr><th>SKU</th><td>${esc(p.sku)}</td></tr><tr><th>HSN code</th><td>${esc(p.hsn)}</td></tr>
               <tr><th>Country of origin</th><td>${esc(p.origin || 'India')}</td></tr>
               ${p.maker ? `<tr><th>Manufacturer / marketer</th><td>${esc(p.maker)}</td></tr>` : ''}
               ${p.weight ? `<tr><th>Approx. shipping weight</th><td>${esc(p.weight)} g</td></tr>` : ''}</tbody></table></div></details>
             <details class="acc"><summary>Shipping and returns</summary><div><p>Orders are dispatched within 1-3 business days. Delivery usually takes 3-7 business days across India.</p>
-              <p>${p.returnable ? `You can return or exchange this item within ${retDays} days of delivery if it is unused, unwashed and has its original tags.` : 'For hygiene reasons this item cannot be returned once opened, unless it arrives damaged, defective or incorrect.'} Read the full <a href="pages/refund-policy.html">Refund and Returns Policy</a>.</p></div></details>
+              <p>${
+                p.returnable
+                  ? `You can return or exchange this item within ${retDays} days of delivery if it is unused, unwashed and has its original tags.`
+                  : 'For hygiene reasons this item cannot be returned once opened, unless it arrives damaged, defective or incorrect.'
+              } Read the full <a href="pages/refund-policy.html">Refund and Returns Policy</a>.</p></div></details>
           </div>`;
-        UI.setMeta(p.title + ' | LUUMIYA', p.desc.slice(0, 155));
-        try { /* each product gets its own canonical URL so /product?id=... pages are not merged into one */
-          const cu = ((window.CONFIG && CONFIG.SITE_URL) || 'https://luumiya.com') + '/product?id=' + encodeURIComponent(p.id);
-          const c = document.querySelector('link[rel="canonical"]'); if (c) c.href = cu;
-          const og = document.querySelector('meta[property="og:url"]'); if (og) og.content = cu;
-        } catch (_) {}
-        UI.jsonLd({
-          '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.desc, sku: p.sku,
-          brand: { '@type': 'Brand', name: 'LUUMIYA' },
-          ...(imgs.length && !imgs[0].startsWith('data:') ? { image: imgs.map((x) => (x.startsWith('/') ? CONFIG.SITE_URL + x : x)) } : {}),
-          offers: { '@type': 'Offer', priceCurrency: 'INR', price: p.price, availability: left > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: CONFIG.SITE_URL + '/product.html?id=' + encodeURIComponent(p.id), itemCondition: 'https://schema.org/NewCondition' }
-        });
-        const rel = Store.products().filter((x) => x.id !== p.id && x.category === p.category).slice(0, 4);
-        if (rel.length) { $('#related').hidden = false; $('#relGrid').innerHTML = rel.map(card).join(''); }
 
-        Store.Admin.isAuthed().then((ok) => { if (ok) $('#pdp h1').insertAdjacentHTML('afterend', `<p class="small"><a class="btn ghost sm" href="admin/index.html?edit=${encodeURIComponent(p.id)}">Edit this product</a></p>`); }).catch(() => {});
-        const qty = $('#qty'), err = $('#buyErr');
-        box.addEventListener('click', (e) => {
-          const q = e.target.closest('[data-q]');
-          if (q) qty.value = Math.min(Math.max(1, Number(qty.value) + Number(q.dataset.q)), Math.max(1, left));
-          const t = e.target.closest('.thumbs button');
-          if (t) { $('#mainImg').innerHTML = art(p, Number(t.dataset.i)); $$('.thumbs button').forEach((b) => b.setAttribute('aria-current', b === t)); }
+        UI.setMeta(p.title + ' | LUUMIYA', String(p.desc || '').slice(0, 155));
+        try {
+          const cu = siteUrl + '/product?id=' + encodeURIComponent(p.id);
+          const c = document.querySelector('link[rel="canonical"]');
+          if (c) c.href = cu;
+          const og = document.querySelector('meta[property="og:url"]');
+          if (og) og.content = cu;
+        } catch (_) {}
+
+        UI.jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: p.title,
+          description: p.desc,
+          sku: p.sku,
+          brand: { '@type': 'Brand', name: 'LUUMIYA' },
+          ...(imgs.length && !imgs[0].startsWith('data:')
+            ? { image: imgs.map((x) => (x.startsWith('/') ? siteUrl + x : x)) }
+            : {}),
+          offers: {
+            '@type': 'Offer',
+            priceCurrency: 'INR',
+            price: p.price,
+            availability: left > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            url: siteUrl + '/product.html?id=' + encodeURIComponent(p.id),
+            itemCondition: 'https://schema.org/NewCondition'
+          }
         });
+
+        const rel = Store.products().filter((x) => x.id !== p.id && x.category === p.category).slice(0, 4);
+        const relWrap = $('#related');
+        const relGrid = $('#relGrid');
+        if (rel.length && relWrap && relGrid) {
+          relWrap.hidden = false;
+          relGrid.innerHTML = rel.map(card).join('');
+        }
+
+        Store.Admin.isAuthed()
+          .then((ok) => {
+            if (ok && $('#pdp h1') && !$('#editProdBtn')) {
+              $('#pdp h1').insertAdjacentHTML(
+                'afterend',
+                `<p class="small" id="editProdBtn"><a class="btn ghost sm" href="admin/index.html?edit=${encodeURIComponent(
+                  p.id
+                )}">Edit this product</a></p>`
+              );
+            }
+          })
+          .catch(() => {});
+
+        const qty = $('#qty');
+        const err = $('#buyErr');
+        if (!box._bound) {
+          box._bound = true;
+          box.addEventListener('click', (e) => {
+            const q = e.target.closest('[data-q]');
+            const curQty = $('#qty');
+            if (q && curQty) {
+              curQty.value = Math.min(Math.max(1, Number(curQty.value) + Number(q.dataset.q)), Math.max(1, left));
+            }
+            const t = e.target.closest('.thumbs button');
+            if (t) {
+              const mainImg = $('#mainImg');
+              if (mainImg) mainImg.innerHTML = art(p, Number(t.dataset.i));
+              $$('.thumbs button').forEach((b) => b.setAttribute('aria-current', String(b === t)));
+            }
+          });
+        }
+
         let act = 'add';
-        $$('#buyForm [data-act]').forEach((b) => b.addEventListener('click', () => { act = b.dataset.act; }));
-        $('#buyForm').addEventListener('submit', (e) => {
-          e.preventDefault(); err.textContent = '';
-          const f = new FormData(e.target), size = f.get('size') || '', color = f.get('color') || '';
-          if (sizes.length && !size) return (err.textContent = 'Please choose a size.');
-          if (colors.length && !color) return (err.textContent = 'Please choose a colour.');
-          const r = Store.cart.add(p.id, Math.max(1, Number(qty.value) || 1), size, color);
-          if (!r.ok) return (err.textContent = r.msg);
-          if (act === 'buy') location.href = 'checkout.html'; else toast('Added to your bag');
-        });
+        const buyForm = $('#buyForm');
+        if (buyForm) {
+          $$('#buyForm [data-act]').forEach((b) => b.addEventListener('click', () => {
+            act = b.dataset.act;
+          }));
+          buyForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (err) err.textContent = '';
+            const f = new FormData(e.target);
+            const size = f.get('size') || '';
+            const color = f.get('color') || '';
+            if (sizes.length && !size) {
+              if (err) err.textContent = 'Please choose a size.';
+              return;
+            }
+            if (colors.length && !color) {
+              if (err) err.textContent = 'Please choose a colour.';
+              return;
+            }
+            const r = Store.cart.add(p.id, Math.max(1, Number(qty && qty.value) || 1), size, color);
+            if (!r.ok) {
+              if (err) err.textContent = r.msg;
+              return;
+            }
+            if (act === 'buy') location.href = 'checkout.html';
+            else toast('Added to your bag');
+          });
+        }
       };
       refreshCatalogView = renderProduct;
       renderProduct();
@@ -292,32 +499,73 @@
 
     cart() {
       const box = $('#cartBody');
+      if (!box) return;
       const render = () => {
-        const lines = Store.cart.lines(), s = Store.settings();
-        if (!lines.length) { box.innerHTML = `<div class="empty" style="margin:40px 0"><h2>Your bag is empty</h2><p class="muted">Add something you like and it will wait for you here.</p><a class="btn" href="shop.html">Start shopping</a></div>`; return; }
-        const t = Store.totals(), pctBar = Math.min(100, Math.round(t.subtotal / s.freeShipAbove * 100));
-        box.innerHTML = `<div class="two"><div class="panel">${lines.map((l) => `
+        const lines = Store.cart.lines();
+        const s = Store.settings();
+        if (!lines.length) {
+          box.innerHTML =
+            '<div class="empty" style="margin:40px 0"><h2>Your bag is empty</h2><p class="muted">Add something you like and it will wait for you here.</p><a class="btn" href="shop.html">Start shopping</a></div>';
+          return;
+        }
+        const t = Store.totals();
+        const freeShip = Number(s.freeShipAbove) || 999;
+        const pctBar = Math.min(100, Math.round((t.subtotal / freeShip) * 100));
+        box.innerHTML = `<div class="two"><div class="panel">${lines
+          .map(
+            (l) => `
           <div class="cart-line"><a class="t" href="product.html?id=${encodeURIComponent(l.id)}">${art(l.product)}</a>
-            <div><h3><a href="product.html?id=${encodeURIComponent(l.id)}" style="text-decoration:none;color:inherit">${esc(l.product.title)}</a></h3>
-              <div class="meta">${[l.size && 'Size ' + l.size, l.color].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
+            <div><h3><a href="product.html?id=${encodeURIComponent(l.id)}" style="text-decoration:none;color:inherit">${esc(
+              l.product.title
+            )}</a></h3>
+              <div class="meta">${
+                [l.size && 'Size ' + l.size, l.color].filter(Boolean).map(esc).join(' · ') || '&nbsp;'
+              }</div>
               <div class="meta">${INR(l.product.price)} each</div>
               <button class="link-btn" data-rm="${esc(l.key)}" type="button">Remove</button></div>
-            <div class="end"><div class="qty"><button type="button" data-k="${esc(l.key)}" data-d="-1" aria-label="Decrease quantity">−</button><input value="${l.qty}" readonly aria-label="Quantity"><button type="button" data-k="${esc(l.key)}" data-d="1" aria-label="Increase quantity">+</button></div>
-              <div><b>${INR(l.product.price * l.qty)}</b></div></div></div>`).join('')}</div>
+            <div class="end"><div class="qty"><button type="button" data-k="${esc(
+              l.key
+            )}" data-d="-1" aria-label="Decrease quantity">−</button><input value="${
+              l.qty
+            }" readonly aria-label="Quantity"><button type="button" data-k="${esc(
+              l.key
+            )}" data-d="1" aria-label="Increase quantity">+</button></div>
+              <div><b>${INR(l.product.price * l.qty)}</b></div></div></div>`
+          )
+          .join('')}</div>
           <aside class="panel sum"><h2>Order summary</h2>
-            ${t.freeLeft > 0 ? `<p class="small">Add ${INR(t.freeLeft)} more for free shipping.</p><div class="ship-bar"><i style="width:${pctBar}%"></i></div>` : '<p class="small"><span class="badge ok">Free shipping unlocked</span></p>'}
-            <dl><div class="r"><dt>Subtotal (${t.count} item${t.count > 1 ? 's' : ''})</dt><dd style="margin:0">${INR(t.subtotal)}</dd></div>
-            <div class="r"><dt>Shipping</dt><dd style="margin:0">${t.shipping ? INR(t.shipping) : 'Free'}</dd></div>
+            ${
+              t.freeLeft > 0
+                ? `<p class="small">Add ${INR(t.freeLeft)} more for free shipping.</p><div class="ship-bar"><i style="width:${pctBar}%"></i></div>`
+                : '<p class="small"><span class="badge ok">Free shipping unlocked</span></p>'
+            }
+            <dl><div class="r"><dt>Subtotal (${t.count} item${
+          t.count > 1 ? 's' : ''
+        })</dt><dd style="margin:0">${INR(t.subtotal)}</dd></div>
+            <div class="r"><dt>Shipping</dt><dd style="margin:0">${
+              t.shipping ? INR(t.shipping) : 'Free'
+            }</dd></div>
             <div class="r total"><dt>Total</dt><dd style="margin:0">${INR(t.total)}</dd></div></dl>
             <p class="small muted">All prices include GST. Sign in with Email or Google at checkout. Any cash on delivery fee is shown there.</p>
             <a class="btn gold block" href="checkout.html">Proceed to checkout</a></aside></div>`;
       };
       box.addEventListener('click', (e) => {
-        const rm = e.target.closest('[data-rm]'); if (rm) { Store.cart.remove(rm.dataset.rm); render(); }
+        const rm = e.target.closest('[data-rm]');
+        if (rm) {
+          Store.cart.remove(rm.dataset.rm);
+          render();
+          return;
+        }
         const q = e.target.closest('[data-k]');
         if (q) {
-          const l = Store.cart.lines().find((x) => x.key === q.dataset.k), n = l.qty + Number(q.dataset.d);
-          if (n > l.product.stock) toast('Only ' + l.product.stock + ' in stock'); else Store.cart.setQty(l.key, n);
+          const l = Store.cart.lines().find((x) => x.key === q.dataset.k);
+          if (!l) {
+            render();
+            return;
+          }
+          const n = l.qty + Number(q.dataset.d);
+          if (n > l.product.stock) toast('Only ' + l.product.stock + ' in stock');
+          else Store.cart.setQty(l.key, n);
           render();
         }
       });
@@ -327,35 +575,83 @@
     checkout() {
       let done = false;
       const render = () => {
-        const root = $('#checkoutBody'), s = Store.settings();
-        const online = !!(CONFIG.WORKER_URL && CONFIG.RAZORPAY_KEY_ID);
+        const root = $('#checkoutBody');
+        if (!root) return;
+        const s = Store.settings();
+        const online = !!(cfg().WORKER_URL && cfg().RAZORPAY_KEY_ID);
         let lines = Store.cart.lines();
-        if (!lines.length) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Nothing to check out</h2><p class="muted">Your bag is empty.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; return; }
+        if (!lines.length) {
+          root.innerHTML =
+            '<div class="empty" style="margin:40px 0"><h2>Nothing to check out</h2><p class="muted">Your bag is empty.</p><a class="btn" href="shop.html">Continue shopping</a></div>';
+          return;
+        }
         const codOk = () => s.codEnabled && Store.totals('COD').subtotal <= Number(s.codMax || 1e9);
-        if (!online && !codOk()) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="pages/contact.html">Contact support</a></div>'; return; }
+        if (!online && !codOk()) {
+          root.innerHTML =
+            '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="pages/contact.html">Contact support</a></div>';
+          return;
+        }
         const user = Store.Auth.user();
-        if (!user) { root.innerHTML = signInPanel('Sign in to place your order', 'Sign in with Email or Google so your orders, invoices and tracking stay linked to your account.'); bindSignIn(root); return; }
+        if (!user) {
+          root.innerHTML = signInPanel(
+            'Sign in to place your order',
+            'Sign in with Email or Google so your orders, invoices and tracking stay linked to your account.'
+          );
+          bindSignIn(root);
+          return;
+        }
         const defMode = online ? 'ONLINE' : 'COD';
-        const ferrHtml = (k) => `<small class="err" data-ferr="${k}" role="alert" style="display:block;min-height:18px;margin-top:4px"></small>`;
+        const ferrHtml = (k) =>
+          `<small class="err" data-ferr="${k}" role="alert" style="display:block;min-height:18px;margin-top:4px"></small>`;
 
         root.innerHTML = `<form id="co" class="two" novalidate>
           <div>
-            <div class="panel" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="small">Signed in as <b>${esc(user.name || user.email)}</b> (${esc(user.email)})</span><button class="link-btn" id="so" type="button" style="color:var(--plum-2)">Use a different account</button></div>
+            <div class="panel" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="small">Signed in as <b>${esc(
+              user.name || user.email
+            )}</b> (${esc(
+              user.email
+            )})</span><button class="link-btn" id="so" type="button" style="color:var(--plum-2)">Use a different account</button></div>
             <div class="panel"><h2>Delivery address</h2><div class="form-grid">
               <label class="f">Full name<input name="name" autocomplete="name" required>${ferrHtml('name')}</label>
-              <label class="f">Mobile number<input name="mobile" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit number" required>${ferrHtml('mobile')}</label>
+              <label class="f">Mobile number<input name="mobile" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit number" required>${ferrHtml(
+                'mobile'
+              )}</label>
               <label class="f">Email<input name="email" type="email" autocomplete="email" required>${ferrHtml('email')}</label>
-              <label class="f">Pincode<input name="pincode" id="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code" required>${ferrHtml('pincode')}</label>
+              <label class="f">Pincode<input name="pincode" id="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code" required>${ferrHtml(
+                'pincode'
+              )}</label>
               <label class="f">City or district<input name="city" autocomplete="address-level2" required>${ferrHtml('city')}</label>
-              <label class="f">State<select name="state" autocomplete="address-level1" required><option value="">Select state</option>${UI.STATES.map((x) => `<option>${x}</option>`).join('')}</select>${ferrHtml('state')}</label>
-              <label class="f full">House, flat or building<input name="house" autocomplete="address-line1" required>${ferrHtml('house')}</label>
-              <label class="f full">Street, colony or locality<input name="street" autocomplete="address-line2" required>${ferrHtml('street')}</label>
+              <label class="f">State<select name="state" autocomplete="address-level1" required><option value="">Select state</option>${UI.STATES.map(
+                (x) => `<option>${esc(x)}</option>`
+              ).join('')}</select>${ferrHtml('state')}</label>
+              <label class="f full">House, flat or building<input name="house" autocomplete="address-line1" required>${ferrHtml(
+                'house'
+              )}</label>
+              <label class="f full">Street, colony or locality<input name="street" autocomplete="address-line2" required>${ferrHtml(
+                'street'
+              )}</label>
               <label class="f">Landmark (optional)<input name="landmark">${ferrHtml('landmark')}</label>
-              <label class="f">GSTIN for business invoice (optional)<input name="gstin" maxlength="15" style="text-transform:uppercase">${ferrHtml('gstin')}</label>
+              <label class="f">GSTIN for business invoice (optional)<input name="gstin" maxlength="15" style="text-transform:uppercase">${ferrHtml(
+                'gstin'
+              )}</label>
             </div><p class="err" id="coErr" role="alert"></p></div>
             <div class="panel"><h2>Payment</h2>
-              ${online ? `<label class="pay-opt"><input type="radio" name="pay" value="ONLINE" ${defMode === 'ONLINE' ? 'checked' : ''}><span><b>Pay online</b><span class="small muted">UPI, cards, netbanking and wallets via Razorpay</span></span></label>` : ''}
-              ${codOk() ? `<label class="pay-opt"><input type="radio" name="pay" value="COD" ${defMode === 'COD' ? 'checked' : ''}><span><b>Cash on delivery</b><span class="small muted">${Number(s.codFee) ? 'A cash handling fee of ' + INR(s.codFee) + ' applies. ' : ''}Pay when your order arrives.</span></span></label>` : ''}
+              ${
+                online
+                  ? `<label class="pay-opt"><input type="radio" name="pay" value="ONLINE" ${
+                      defMode === 'ONLINE' ? 'checked' : ''
+                    }><span><b>Pay online</b><span class="small muted">UPI, cards, netbanking and wallets via Razorpay</span></span></label>`
+                  : ''
+              }
+              ${
+                codOk()
+                  ? `<label class="pay-opt"><input type="radio" name="pay" value="COD" ${
+                      defMode === 'COD' ? 'checked' : ''
+                    }><span><b>Cash on delivery</b><span class="small muted">${
+                      Number(s.codFee) ? 'A cash handling fee of ' + INR(s.codFee) + ' applies. ' : ''
+                    }Pay when your order arrives.</span></span></label>`
+                  : ''
+              }
               ${!online ? '<p class="small muted" style="margin:0">Online payment is not enabled yet. Cash on delivery is available.</p>' : ''}
             </div>
           </div>
@@ -365,14 +661,19 @@
             <button class="btn gold block" id="placeBtn" type="submit">Place order</button></aside></form>`;
 
         const form = $('#co');
+        if (!form) return;
         form.name.value = user.name || '';
         form.email.value = user.email || '';
         form.email.readOnly = true;
-        $('#so').addEventListener('click', () => Store.Auth.signOut());
+        const soBtn = $('#so');
+        if (soBtn) soBtn.addEventListener('click', () => Store.Auth.signOut());
 
         const clearFieldErrors = () => {
-          $$('[data-ferr]', form).forEach((el) => { el.textContent = ''; });
-          $('#coErr').textContent = '';
+          $$('[data-ferr]', form).forEach((el) => {
+            el.textContent = '';
+          });
+          const coErr = $('#coErr');
+          if (coErr) coErr.textContent = '';
         };
 
         const setFieldError = (key, msg) => {
@@ -383,8 +684,11 @@
             slot.textContent = msg;
             slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
           } else {
-            $('#coErr').textContent = msg;
-            $('#coErr').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const coErr = $('#coErr');
+            if (coErr) {
+              coErr.textContent = msg;
+              coErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
           }
           if (input && typeof input.focus === 'function') {
             input.focus({ preventScroll: true });
@@ -395,15 +699,30 @@
           const name = e.target.name || e.target.id;
           const slot = name && form.querySelector(`[data-ferr="${name}"]`);
           if (slot && slot.textContent) slot.textContent = '';
-          if ($('#coErr').textContent) $('#coErr').textContent = '';
+          const coErr = $('#coErr');
+          if (coErr && coErr.textContent) coErr.textContent = '';
         });
 
         const mode = () => (form.pay ? form.pay.value : 'COD');
         const sum = () => {
           lines = Store.cart.lines();
           const t = Store.totals(mode() === 'COD' ? 'COD' : 'ONLINE');
-          $('#sumBody').innerHTML = lines.map((l) => `<div class="r small"><span>${esc(l.product.title)}${l.size || l.color ? ' (' + [l.size, l.color].filter(Boolean).map(esc).join(', ') + ')' : ''} × ${l.qty}</span><span>${INR(l.product.price * l.qty)}</span></div>`).join('') +
-            `<div class="r"><span>Shipping</span><span>${t.shipping ? INR(t.shipping) : 'Free'}</span></div>${t.codFee ? `<div class="r"><span>Cash handling fee</span><span>${INR(t.codFee)}</span></div>` : ''}<div class="r total"><span>Total</span><span>${INR(t.total)}</span></div><p class="small muted">Includes GST.</p>`;
+          const sumBody = $('#sumBody');
+          if (!sumBody) return;
+          sumBody.innerHTML =
+            lines
+              .map(
+                (l) =>
+                  `<div class="r small"><span>${esc(l.product.title)}${
+                    l.size || l.color
+                      ? ' (' + [l.size, l.color].filter(Boolean).map(esc).join(', ') + ')'
+                      : ''
+                  } × ${l.qty}</span><span>${INR(l.product.price * l.qty)}</span></div>`
+              )
+              .join('') +
+            `<div class="r"><span>Shipping</span><span>${t.shipping ? INR(t.shipping) : 'Free'}</span></div>${
+              t.codFee ? `<div class="r"><span>Cash handling fee</span><span>${INR(t.codFee)}</span></div>` : ''
+            }<div class="r total"><span>Total</span><span>${INR(t.total)}</span></div><p class="small muted">Includes GST.</p>`;
         };
         sum();
 
@@ -415,28 +734,36 @@
           }
         });
 
-        $('#pin').addEventListener('input', async (e) => {
-          if (!/^[1-9]\d{5}$/.test(e.target.value)) return;
-          try {
-            const [d] = await fetch('https://api.postalpincode.in/pincode/' + e.target.value).then((r) => r.json());
-            const po = d && d.Status === 'Success' && d.PostOffice && d.PostOffice[0];
-            if (po) {
-              form.city.value = po.District;
-              const st = UI.STATES.find((x) => x.toLowerCase() === po.State.toLowerCase());
-              if (st) form.state.value = st;
-            }
-          } catch (_) {}
-        });
+        const pinEl = $('#pin');
+        if (pinEl) {
+          pinEl.addEventListener('input', async (e) => {
+            if (!/^[1-9]\d{5}$/.test(e.target.value)) return;
+            try {
+              const [d] = await fetch('https://api.postalpincode.in/pincode/' + encodeURIComponent(e.target.value)).then(
+                (r) => r.json()
+              );
+              const po = d && d.Status === 'Success' && d.PostOffice && d.PostOffice[0];
+              if (po) {
+                form.city.value = po.District || '';
+                const st = UI.STATES.find((x) => x.toLowerCase() === String(po.State || '').toLowerCase());
+                if (st) form.state.value = st;
+              }
+            } catch (_) {}
+          });
+        }
 
         const fail = (m) => {
-          $('#coErr').textContent = m;
-          $('#coErr').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const coErr = $('#coErr');
+          if (coErr) {
+            coErr.textContent = m;
+            coErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
         };
 
-        const workerBase = String(CONFIG.WORKER_URL || '').trim().replace(/\/+$/, '');
+        const workerBase = String(cfg().WORKER_URL || '').trim().replace(/\/+$/, '');
 
         async function payOnline(addr, total) {
-          if (!workerBase || !CONFIG.RAZORPAY_KEY_ID) {
+          if (!workerBase || !cfg().RAZORPAY_KEY_ID) {
             throw new Error('Online payment configuration is missing (WORKER_URL or RAZORPAY_KEY_ID).');
           }
 
@@ -468,9 +795,9 @@
             if (!res.ok) {
               throw new Error(
                 data.error ||
-                data.message ||
-                data.detail ||
-                ('Payment server error (' + res.status + ' on ' + path + ')')
+                  data.message ||
+                  data.detail ||
+                  'Payment server error (' + res.status + ' on ' + path + ')'
               );
             }
             return data;
@@ -512,11 +839,11 @@
             };
 
             const rzp = new window.Razorpay({
-              key: CONFIG.RAZORPAY_KEY_ID,
+              key: cfg().RAZORPAY_KEY_ID,
               order_id: order.id,
               amount: Number(order.amount) || amountPaise,
               currency: order.currency || 'INR',
-              name: CONFIG.BRAND || 'LUUMIYA',
+              name: cfg().BRAND || 'LUUMIYA',
               description: 'Order payment',
               prefill: { name: addr.name, contact: addr.mobile, email: addr.email },
               theme: { color: '#2A1634' },
@@ -582,93 +909,205 @@
           if (f.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(f.gstin)) {
             return setFieldError('gstin', 'That GSTIN does not look valid. Clear it or correct it.');
           }
-          if (!$('#agree').checked) return setFieldError('agree', 'Please accept the terms to continue.');
+          const agreeEl = $('#agree');
+          if (!agreeEl || !agreeEl.checked) return setFieldError('agree', 'Please accept the terms to continue.');
 
           const btn = $('#placeBtn');
-          btn.disabled = true;
-          btn.textContent = 'Placing order…';
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Placing order…';
+          }
           try {
             let ref;
             if (pay === 'ONLINE') {
               ref = await payOnline(f, Store.totals('ONLINE').total);
               if (!ref) {
                 toast('Payment was not completed');
-                btn.disabled = false;
-                btn.textContent = 'Place order';
+                if (btn) {
+                  btn.disabled = false;
+                  btn.textContent = 'Place order';
+                }
                 return;
               }
             } else {
               ref = 'COD';
             }
             const o = await Store.placeOrder(f, pay === 'ONLINE' ? 'ONLINE' : 'COD', ref);
-            root.innerHTML = `<div class="success"><div class="tick" aria-hidden="true">✓</div><h1 style="font-size:2.2rem">Thank you, ${esc(f.name.split(' ')[0])}</h1>
+            root.innerHTML = `<div class="success"><div class="tick" aria-hidden="true">✓</div><h1 style="font-size:2.2rem">Thank you, ${esc(
+              f.name.split(' ')[0]
+            )}</h1>
               <p>Your order is confirmed. Save your order ID to track delivery.</p><div class="oid">${esc(o.id)}</div>
-              <p class="muted">${o.paymentMode === 'COD' ? 'Please keep ' + INR(o.total) + ' ready for cash on delivery.' : 'Payment received: ' + INR(o.total) + ' (ref ' + esc(o.paymentRef) + ').'}</p>
+              <p class="muted">${
+                o.paymentMode === 'COD'
+                  ? 'Please keep ' + INR(o.total) + ' ready for cash on delivery.'
+                  : 'Payment received: ' + INR(o.total) + ' (ref ' + esc(o.paymentRef) + ').'
+              }</p>
               <p class="muted small">Track it anytime with this order ID and your mobile number.</p>
               <div class="cta" style="justify-content:center;margin:20px 0 0"><a class="btn" href="track.html">Track order</a><a class="btn ghost" href="shop.html">Continue shopping</a></div></div>`;
             done = true;
             window.scrollTo(0, 0);
           } catch (err) {
             console.error('Checkout error:', err);
-            btn.disabled = false;
-            btn.textContent = 'Place order';
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = 'Place order';
+            }
             fail((err && err.message) || 'Could not start payment. Please try again.');
           }
         });
       };
       render();
-      window.addEventListener('auth:change', () => { if (!done) render(); });
+      window.addEventListener('auth:change', () => {
+        if (!done) render();
+      });
     },
 
     account() {
       const root = $('#accountBody');
+      if (!root) return;
       const render = async () => {
         const u = Store.Auth.user();
-        if (!u) { root.innerHTML = signInPanel('Sign in to your account', 'Sign in with Email or Google to see your orders, track deliveries and check out faster.'); bindSignIn(root); return; }
+        if (!u) {
+          root.innerHTML = signInPanel(
+            'Sign in to your account',
+            'Sign in with Email or Google to see your orders, track deliveries and check out faster.'
+          );
+          bindSignIn(root);
+          return;
+        }
         root.innerHTML = '<p class="muted">Loading your orders…</p>';
-        let list = []; try { list = await Store.listMyOrders(); } catch (e) { console.error(e); }
+        let list = [];
+        try {
+          list = await Store.listMyOrders();
+        } catch (e) {
+          console.error(e);
+        }
         root.innerHTML = `<div class="panel" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
-          <div style="display:flex;gap:14px;align-items:center">${u.photo ? `<img src="${esc(u.photo)}" alt="" width="52" height="52" style="border-radius:50%" referrerpolicy="no-referrer">` : '<span class="tick" style="width:52px;height:52px;margin:0;font-size:1.2rem">' + esc((u.name || u.email)[0].toUpperCase()) + '</span>'}<div><b>${esc(u.name || 'Your account')}</b><br><span class="small muted">${esc(u.email)}</span></div></div>
+          <div style="display:flex;gap:14px;align-items:center">${
+            u.photo
+              ? `<img src="${esc(u.photo)}" alt="" width="52" height="52" style="border-radius:50%" referrerpolicy="no-referrer">`
+              : '<span class="tick" style="width:52px;height:52px;margin:0;font-size:1.2rem">' +
+                esc(((u.name || u.email || 'U')[0] || 'U').toUpperCase()) +
+                '</span>'
+          }<div><b>${esc(u.name || 'Your account')}</b><br><span class="small muted">${esc(u.email)}</span></div></div>
           <button class="btn ghost sm" id="out" type="button">Sign out</button></div>
           <h2 style="margin-top:28px">Your orders</h2>
-          ${list.length ? list.map((o) => `<div class="panel" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>${esc(o.id)}</b><div class="small muted">${new Date(o.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div></div><span class="badge ${o.status === 'Delivered' ? 'ok' : o.status === 'Cancelled' ? 'bad' : 'warn'}">${esc(o.status)}</span></div>
-            <p class="small" style="margin:10px 0">${o.items.map((i) => esc(i.title) + (i.size || i.color ? ' (' + [i.size, i.color].filter(Boolean).map(esc).join(', ') + ')' : '') + ' × ' + i.qty).join('<br>')}</p>
-            ${o.awb ? `<p class="small"><b>${esc(o.courier)}</b> · ${esc(o.awb)}</p>` : ''}<p style="margin:0"><b>${INR(o.total)}</b> · <a href="track.html?id=${encodeURIComponent(o.id)}">Track order</a> · <a href="pages/contact.html?order=${encodeURIComponent(o.id)}">Need help?</a></p></div>`).join('')
-            : '<div class="empty"><h3>No orders yet</h3><p class="muted">Orders you place while signed in will show up here.</p><a class="btn" href="shop.html">Start shopping</a></div>'}`;
-        root.querySelector('#out').addEventListener('click', () => Store.Auth.signOut());
+          ${
+            list.length
+              ? list
+                  .map(
+                    (o) =>
+                      `<div class="panel" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>${esc(
+                        o.id
+                      )}</b><div class="small muted">${new Date(o.date).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                      })}</div></div><span class="badge ${
+                        o.status === 'Delivered' ? 'ok' : o.status === 'Cancelled' ? 'bad' : 'warn'
+                      }">${esc(o.status)}</span></div>
+            <p class="small" style="margin:10px 0">${(Array.isArray(o.items) ? o.items : [])
+              .map(
+                (i) =>
+                  esc(i.title) +
+                  (i.size || i.color ? ' (' + [i.size, i.color].filter(Boolean).map(esc).join(', ') + ')' : '') +
+                  ' × ' +
+                  i.qty
+              )
+              .join('<br>')}</p>
+            ${o.awb ? `<p class="small"><b>${esc(o.courier)}</b> · ${esc(o.awb)}</p>` : ''}<p style="margin:0"><b>${INR(
+                        o.total
+                      )}</b> · <a href="track.html?id=${encodeURIComponent(
+                        o.id
+                      )}">Track order</a> · <a href="pages/contact.html?order=${encodeURIComponent(
+                        o.id
+                      )}">Need help?</a></p></div>`
+                  )
+                  .join('')
+              : '<div class="empty"><h3>No orders yet</h3><p class="muted">Orders you place while signed in will show up here.</p><a class="btn" href="shop.html">Start shopping</a></div>'
+          }`;
+        const outBtn = root.querySelector('#out');
+        if (outBtn) outBtn.addEventListener('click', () => Store.Auth.signOut());
       };
-      render(); window.addEventListener('auth:change', render);
+      render();
+      window.addEventListener('auth:change', render);
     },
 
     track() {
       const out = $('#trackResult');
-      if (qs.get('id')) $('#tid').value = qs.get('id');
-      $('#trackForm').addEventListener('submit', async (e) => {
+      const form = $('#trackForm');
+      if (!form || !out) return;
+      if (qs.get('id') && $('#tid')) $('#tid').value = qs.get('id');
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
+        const oid = String(f.get('id') || '').trim();
+        const mob = String(f.get('mobile') || '').trim();
+        if (!oid || !mob) {
+          out.innerHTML = '<div class="notice">Please enter both your order ID and mobile number.</div>';
+          return;
+        }
         out.innerHTML = '<p class="muted">Looking up your order…</p>';
-        const o = await Store.track(f.get('id'), f.get('mobile'));
-        out.innerHTML = o ? `<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Order ${esc(o.id)}</h2><span class="badge ok">${esc(o.status)}</span></div>
-          <ol class="timeline">${(o.timeline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
-          ${o.awb ? `<p><b>Courier:</b> ${esc(o.courier)} &nbsp; <b>Tracking number:</b> ${esc(o.awb)}</p>` : '<p class="small muted">Tracking number will appear here once your order is shipped.</p>'}
-          <p class="small">${o.items.map((i) => esc(i.title) + (i.size || i.color ? ' (' + [i.size, i.color].filter(Boolean).map(esc).join(', ') + ')' : '') + ' × ' + i.qty).join('<br>')}</p>
-          <p><b>${INR(o.total)}</b> · Delivering to ${esc(o.city)}, ${esc(o.state)}</p></div>`
-          : '<div class="notice">No order matches that order ID and mobile number. Check both and try again.</div>';
+        try {
+          const o = await Store.track(oid, mob);
+          out.innerHTML = o
+            ? `<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Order ${esc(
+                o.id
+              )}</h2><span class="badge ok">${esc(o.status)}</span></div>
+              <ol class="timeline">${(o.timeline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+              ${
+                o.awb
+                  ? `<p><b>Courier:</b> ${esc(o.courier)} &nbsp; <b>Tracking number:</b> ${esc(o.awb)}</p>`
+                  : '<p class="small muted">Tracking number will appear here once your order is shipped.</p>'
+              }
+              <p class="small">${(Array.isArray(o.items) ? o.items : [])
+                .map(
+                  (i) =>
+                    esc(i.title) +
+                    (i.size || i.color ? ' (' + [i.size, i.color].filter(Boolean).map(esc).join(', ') + ')' : '') +
+                    ' × ' +
+                    i.qty
+                )
+                .join('<br>')}</p>
+              <p><b>${INR(o.total)}</b> · Delivering to ${esc(o.city)}, ${esc(o.state)}</p></div>`
+            : '<div class="notice">No order matches that order ID and mobile number. Check both and try again.</div>';
+        } catch (_) {
+          out.innerHTML = '<div class="notice">Could not look up your order right now. Please try again.</div>';
+        }
       });
     },
 
     contact() {
-      const f = $('#contactForm'), msg = $('#contactMsg');
-      if (qs.get('order')) f.orderId.value = qs.get('order');
+      const f = $('#contactForm');
+      const msg = $('#contactMsg');
+      if (!f || !msg) return;
+      if (qs.get('order') && f.orderId) f.orderId.value = qs.get('order');
       f.addEventListener('submit', async (e) => {
-        e.preventDefault(); msg.className = 'err'; msg.textContent = '';
+        e.preventDefault();
+        msg.className = 'err';
+        msg.style.background = '';
+        msg.style.color = '';
+        msg.textContent = '';
         const d = Object.fromEntries(new FormData(f));
         if (d.website) return; // honeypot
-        if (d.message.trim().length < 10) return (msg.textContent = 'Please write a little more so we can help.');
-        const b = f.querySelector('button'); b.disabled = true;
-        try { await Store.sendMessage(d); f.reset(); msg.className = 'notice'; msg.style.background = 'var(--ok-bg)'; msg.style.color = 'var(--ok)'; msg.textContent = 'Message sent. We reply within 1-2 business days.'; }
-        catch (_) { msg.textContent = 'Could not send your message. Please email us directly.'; }
-        b.disabled = false;
+        if (String(d.message || '').trim().length < 10) {
+          msg.textContent = 'Please write a little more so we can help.';
+          return;
+        }
+        const b = f.querySelector('button[type="submit"]') || f.querySelector('button');
+        if (b) b.disabled = true;
+        try {
+          await Store.sendMessage(d);
+          f.reset();
+          msg.className = 'notice';
+          msg.style.background = 'var(--ok-bg)';
+          msg.style.color = 'var(--ok)';
+          msg.textContent = 'Message sent. We reply within 1-2 business days.';
+        } catch (_) {
+          msg.textContent = 'Could not send your message. Please email us directly.';
+        } finally {
+          if (b) b.disabled = false;
+        }
       });
     }
   };
@@ -679,11 +1118,20 @@
     if (typeof refreshCatalogView === 'function') refreshCatalogView();
   });
 
-  Store.init().then(() => {
-    UI.applySettings(Store.settings()); UI.refreshBag();
-    if (routes[page]) routes[page]();
-  }).catch((e) => {
-    console.error(e);
-    const m = document.querySelector('main'); if (m) m.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin:20px">We could not load the store right now. Please refresh the page.</div>');
-  });
+  Store.init()
+    .then(() => {
+      UI.applySettings(Store.settings());
+      UI.refreshBag();
+      if (routes[page]) routes[page]();
+    })
+    .catch((e) => {
+      console.error(e);
+      const m = document.querySelector('main');
+      if (m) {
+        m.insertAdjacentHTML(
+          'afterbegin',
+          '<div class="notice" style="margin:20px">We could not load the store right now. Please refresh the page.</div>'
+        );
+      }
+    });
 })();
