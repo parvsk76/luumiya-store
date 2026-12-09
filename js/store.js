@@ -55,6 +55,7 @@ const Store = (() => {
   let fb = null;
   let ready = null;
   let authReady = null;
+  let dbSettingsApplied = false;
   const loadedScripts = new Set();
 
   /* ---------- helpers ---------- */
@@ -160,7 +161,7 @@ const Store = (() => {
     });
   }
 
-  function waitFirstAuthUser(authInstance, timeoutMs = 6000) {
+  function waitFirstAuthUser(authInstance, timeoutMs = 5000) {
     return withTimeout(
       new Promise((res) => {
         let settled = false;
@@ -194,7 +195,7 @@ const Store = (() => {
           fb = { db: window.firebase.firestore(), auth: null, user: null, _listenerAttached: false };
         }
         fb.auth = window.firebase.auth();
-        fb.user = await waitFirstAuthUser(fb.auth, 6000);
+        fb.user = await waitFirstAuthUser(fb.auth, 5000);
         attachAuthListener();
       } catch (e) {
         authReady = null;
@@ -250,19 +251,23 @@ const Store = (() => {
         if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
 
         const db = window.firebase.firestore();
-        try {
-          db.settings({
-            experimentalAutoDetectLongPolling: true,
-            ignoreUndefinedProperties: true
-          });
-        } catch (_) {}
+        if (!dbSettingsApplied) {
+          dbSettingsApplied = true;
+          try {
+            db.settings({
+              experimentalAutoDetectLongPolling: true,
+              ignoreUndefinedProperties: true,
+              merge: true
+            });
+          } catch (_) {}
+        }
 
         fb = { db, auth: null, user: null, _listenerAttached: false };
 
         if (needsAuthNow) {
           fb.auth = window.firebase.auth();
           authReady = (async () => {
-            fb.user = await waitFirstAuthUser(fb.auth, 6000);
+            fb.user = await waitFirstAuthUser(fb.auth, 5000);
             attachAuthListener();
           })();
           await authReady;
@@ -273,24 +278,34 @@ const Store = (() => {
             if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
             const [remoteRes, ss] = await withTimeout(
               Promise.all([fetchRemoteProducts(fb.db), fb.db.collection('settings').doc('main').get()]),
-              8000,
+              7000,
               'Firestore sync'
             );
+            let changed = false;
             if (remoteRes && Array.isArray(remoteRes.items) && remoteRes.items.length > 0) {
               cache.products = remoteRes.items;
+              changed = true;
             } else if (remoteRes && remoteRes.empty && !hasSeed) {
               cache.products = [];
+              changed = true;
             }
             if (ss && ss.exists) {
               cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
+              changed = true;
             }
-            window.dispatchEvent(new Event('store:updated'));
+            if (changed) {
+              window.dispatchEvent(new Event('store:updated'));
+            }
           } catch (e) {
             console.warn('Firestore sync warning:', e && e.message ? e.message : e);
           }
         };
 
-        await syncRemote();
+        if (cache.products.length > 0) {
+          syncRemote();
+        } else {
+          await syncRemote();
+        }
       } catch (err) {
         ready = null;
         throw err;
@@ -859,6 +874,7 @@ const Store = (() => {
     },
     async updateOrder(order, patch = {}, extraNote = '') {
       await init();
+      const prevStatus = order && order.status;
       const o = clone(order || {});
       const pPatch = patch && typeof patch === 'object' ? patch : {};
       o.timeline = [...(o.timeline || [])];
@@ -872,7 +888,6 @@ const Store = (() => {
       if (extraNote && !o.timeline.includes(extraNote)) {
         o.timeline.push(extraNote);
       }
-      const prevStatus = o.status;
       Object.assign(o, pPatch);
       const becameReturnOrCancel =
         (o.status === 'Cancelled' || o.status === 'Returned') &&
@@ -968,7 +983,7 @@ const Store = (() => {
     }
   };
 
- const storeApi = {
+  const storeApi = {
     mode: MODE,
     init,
     products,
