@@ -9,8 +9,8 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = "https://luumiya.com"
-TODAY = "8 December 2026"
-ISO = "2026-12-08"
+TODAY = "9 December 2026"
+ISO = "2026-12-09"
 SELLER_NAME = "Vaani Trading"
 SELLER_CITY = "Hansi"
 SELLER_STATE = "Haryana"
@@ -28,10 +28,14 @@ adsense_id = _m.group(1).strip() if _m else ""
 ADSENSE_META = f'<meta name="google-adsense-account" content="{adsense_id}">' if adsense_id else ""
 
 FONTS = (
-    '<link rel="preconnect" href="https://fonts.googleapis.com">'
-    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-    '<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600;6..96,700'
-    '&family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">'
+    '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+    '<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800'
+    '&family=Inter:wght@400;600;700&display=swap">\n'
+    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800'
+    '&family=Inter:wght@400;600;700&display=swap" media="print" onload="this.media=\'all\'">\n'
+    '<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800'
+    '&family=Inter:wght@400;600;700&display=swap"></noscript>'
 )
 
 FAVICONS = (
@@ -46,6 +50,12 @@ LOGO = (
     '<path d="M5 44V20C5 10 12 4 20 4s15 6 15 16v24" fill="none" stroke="currentColor" stroke-width="3"/>'
     '<circle cx="20" cy="26" r="5" fill="#C7A46A"/></svg>'
 )
+
+
+def clean_url(path):
+    if path == "index.html":
+        return f"{SITE}/"
+    return f"{SITE}/{re.sub(r'\.html$', '', path)}"
 
 
 def org_schema(with_contact=False):
@@ -98,6 +108,7 @@ def webpage_schema(name, url, description, page_type="WebPage"):
             "@type": page_type,
             "name": name,
             "url": url,
+            "dateModified": ISO,
             "description": description,
             "publisher": org_schema(),
         })
@@ -105,30 +116,31 @@ def webpage_schema(name, url, description, page_type="WebPage"):
     )
 
 
-def header(r, nav):
-    def a(label, href, key):
-        return f'<a href="{r}{href}" data-nav="{key}">{label}</a>'
+def header(nav):
+    def link(label, href, key):
+        current = ' aria-current="page"' if nav and nav == key else ""
+        return f'<a href="{href}" data-nav="{key}"{current}>{label}</a>'
 
     return f'''<a class="skip" href="#main">Skip to content</a>
 <div class="announce"><p>Free shipping on orders above ₹999. 7-day easy returns on garments and footwear.</p></div>
 <header class="site-header"><div class="wrap bar">
   <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="primaryNav"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5h16M2 10h16M2 15h16"/></svg></button>
-  <a class="brand" href="{r}index.html" aria-label="LUUMIYA home">{LOGO}<b>LUUMIYA</b></a>
+  <a class="brand" href="/" aria-label="LUUMIYA home">{LOGO}<b>LUUMIYA</b></a>
   <nav class="primary" id="primaryNav" aria-label="Main">
-    {a("Shop", "shop.html", "shop")}{a("Skincare", "shop.html?cat=Cosmetics", "cosmetics")}{a("Garments", "shop.html?cat=Garments", "garments")}{a("Footwear", "shop.html?cat=Footwear", "footwear")}{a("Guides", "guides.html", "guides")}{a("About", "about.html", "about")}
-    <form class="search m-search" action="{r}shop.html" role="search"><input name="q" type="search" placeholder="Search products" aria-label="Search products"></form>
+    {link("Shop", "/shop", "shop")}{link("Skincare", "/shop?cat=Cosmetics", "cosmetics")}{link("Garments", "/shop?cat=Garments", "garments")}{link("Footwear", "/shop?cat=Footwear", "footwear")}{link("Guides", "/guides", "guides")}{link("About", "/about", "about")}
+    <form class="search m-search" action="/shop" role="search"><input name="q" type="search" placeholder="Search products" aria-label="Search products"></form>
   </nav>
-  <form class="search" action="{r}shop.html" role="search"><input name="q" type="search" placeholder="Search products" aria-label="Search products"></form>
-  <a class="hd-link" href="{r}account.html">Account</a>
-  <a class="hd-link" href="{r}track.html">Track</a>
-  <a class="bag" href="{r}cart.html" aria-label="Shopping bag">Bag <span id="cartCount">0</span></a>
+  <form class="search" action="/shop" role="search"><input name="q" type="search" placeholder="Search products" aria-label="Search products"></form>
+  <a class="hd-link" href="/account">Account</a>
+  <a class="hd-link" href="/track">Track</a>
+  <a class="bag" href="/cart" aria-label="Shopping bag">Bag <span id="cartCount">0</span></a>
 </div></header>'''
 
 
-def footer(r):
+def footer():
     return f'''<footer class="site-footer"><div class="wrap">
   <div class="fgrid">
-    <div><a class="brand" href="{r}index.html">{LOGO}<b>LUUMIYA</b></a>
+    <div><a class="brand" href="/">{LOGO}<b>LUUMIYA</b></a>
       <p class="small" style="margin-top:14px">Skincare, garments and footwear for everyday life. LUUMIYA is a brand of {SELLER_NAME}.</p>
       <ul class="small">
         <li data-cfg-row>Address: <span data-cfg="SELLER_ADDRESS">{SELLER_ADDRESS}</span></li>
@@ -137,11 +149,11 @@ def footer(r):
         <li data-cfg-row>Email: <a data-cfg-mail="SUPPORT_EMAIL" href="mailto:{SUPPORT_EMAIL}"><span data-cfg="SUPPORT_EMAIL">{SUPPORT_EMAIL}</span></a></li>
       </ul></div>
     <div><h4>Shop</h4><ul>
-      <li><a href="{r}shop.html">All products</a></li><li><a href="{r}shop.html?cat=Cosmetics">Skincare</a></li><li><a href="{r}shop.html?cat=Garments">Garments</a></li><li><a href="{r}shop.html?cat=Footwear">Footwear</a></li><li><a href="{r}cart.html">Shopping bag</a></li></ul></div>
+      <li><a href="/shop">All products</a></li><li><a href="/shop?cat=Cosmetics">Skincare</a></li><li><a href="/shop?cat=Garments">Garments</a></li><li><a href="/shop?cat=Footwear">Footwear</a></li><li><a href="/cart">Shopping bag</a></li></ul></div>
     <div><h4>Help</h4><ul>
-      <li><a href="{r}account.html">My account and orders</a></li><li><a href="{r}track.html">Track your order</a></li><li><a href="{r}pages/shipping-policy.html">Shipping policy</a></li><li><a href="{r}pages/refund-policy.html">Refunds and returns</a></li><li><a href="{r}size-guide.html">Size guide</a></li><li><a href="{r}faq.html">FAQ</a></li><li><a href="{r}pages/contact.html">Contact us</a></li></ul></div>
+      <li><a href="/account">My account and orders</a></li><li><a href="/track">Track your order</a></li><li><a href="/pages/shipping-policy">Shipping policy</a></li><li><a href="/pages/refund-policy">Refunds and returns</a></li><li><a href="/size-guide">Size guide</a></li><li><a href="/faq">FAQ</a></li><li><a href="/pages/contact">Contact us</a></li></ul></div>
     <div><h4>Company</h4><ul>
-      <li><a href="{r}about.html">About LUUMIYA</a></li><li><a href="{r}guides.html">Guides</a></li><li><a href="{r}pages/terms.html">Terms and conditions</a></li><li><a href="{r}pages/privacy-policy.html">Privacy policy</a></li><li><a href="{r}pages/cookie-policy.html">Cookie policy</a></li><li><a href="{r}pages/disclaimer.html">Disclaimer</a></li><li><a href="#" data-consent-reset>Cookie settings</a></li></ul></div>
+      <li><a href="/about">About LUUMIYA</a></li><li><a href="/guides">Guides</a></li><li><a href="/pages/terms">Terms and conditions</a></li><li><a href="/pages/privacy-policy">Privacy policy</a></li><li><a href="/pages/cookie-policy">Cookie policy</a></li><li><a href="/pages/disclaimer">Disclaimer</a></li><li><a href="#" data-consent-reset>Cookie settings</a></li></ul></div>
   </div>
   <div class="legal-line"><span>© 2026 {SELLER_NAME}. All rights reserved. LUUMIYA is a brand of {SELLER_NAME}.</span><span>Prices in INR, inclusive of GST. Pay by UPI, card, netbanking or cash on delivery.</span></div>
 </div></footer>'''
@@ -166,18 +178,21 @@ def write(
     priority="0.8",
     changefreq="monthly",
 ):
-    depth = path.count("/")
-    r = "/" if path == "404.html" else "../" * depth
-    scripts = f'<script src="{r}js/config.js"></script>'
+    r = "/"
+    scripts = '<script src="/js/consent.js" defer></script>\n'
+    scripts += '<script src="/js/config.js" defer></script>'
     if store:
-        scripts += f'<script src="{r}js/seed-products.js"></script><script src="{r}js/store.js"></script>'
-    scripts += f'<script src="{r}js/ui.js"></script>'
+        scripts += '<script src="/js/seed-products.js" defer></script><script src="/js/store.js" defer></script>'
+    scripts += '<script src="/js/ui.js" defer></script>'
     if store:
-        scripts += f'<script src="{r}js/shop.js"></script>'
-    url = f"{SITE}/{path}" if path != "index.html" else f"{SITE}/"
+        scripts += '<script src="/js/shop.js" defer></script>'
+
+    url = clean_url(path)
     robots_tag = robots or "index, follow, max-image-preview:large"
     tw_card = "summary_large_image" if "/images/products/" in og_image else "summary"
     canonical_line = f'<link rel="canonical" href="{url}">' if canonical and not robots else ""
+    alt_text = "LUUMIYA skincare, cotton garments and footwear by Vaani Trading"
+
     html = f'''<!DOCTYPE html>
 <html lang="en-IN">
 <head>
@@ -186,6 +201,7 @@ def write(
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <meta name="robots" content="{robots_tag}">
+<meta name="author" content="{SELLER_NAME}">
 {canonical_line}
 <meta property="og:locale" content="en_IN">
 <meta property="og:type" content="{og_type}">
@@ -194,23 +210,26 @@ def write(
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{og_image}">
+<meta property="og:image:alt" content="{alt_text}">
 <meta name="twitter:card" content="{tw_card}">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{desc}">
 <meta name="twitter:image" content="{og_image}">
+<meta name="twitter:image:alt" content="{alt_text}">
 <meta name="theme-color" content="#2A1634">
 {FAVICONS}
 {FONTS}
-<link rel="stylesheet" href="{r}styles/theme.css">
+<link rel="preload" as="style" href="/styles/theme.css">
+<link rel="stylesheet" href="/styles/theme.css">
 {extra_head}
 {ADSENSE_META}
 </head>
 <body data-root="{r}" data-nav="{nav}" {extra_body_attr}>
-{header(r, nav)}
+{header(nav)}
 <main id="main">
 {body}
 </main>
-{footer(r)}
+{footer()}
 {scripts}
 </body>
 </html>
@@ -228,7 +247,7 @@ def head(h1, p, crumbs=""):
 
 
 def legal(path, title, desc, h1, body, intro="", schema_desc=""):
-    url = f"{SITE}/{path}"
+    url = clean_url(path)
     extra = (
         webpage_schema(f"{title} | LUUMIYA", url, schema_desc or desc)
         + "\n"
@@ -238,7 +257,8 @@ def legal(path, title, desc, h1, body, intro="", schema_desc=""):
         path,
         f"{title} | LUUMIYA ({SELLER_NAME}, {SELLER_CITY}, {SELLER_STATE})",
         desc,
-        head(h1, intro or f"Last updated {TODAY}.") + f'<div class="prose card">{body}</div>',
+        head(h1, intro or f"Last updated {TODAY} · {SELLER_NAME} ({SELLER_ADDRESS}).")
+        + f'<section class="section white"><div class="wrap" style="max-width:920px"><article class="prose card">{body}</article></div></section>',
         extra_head=extra,
         priority="0.5",
         changefreq="monthly",
@@ -253,14 +273,14 @@ write(
     f'''<section class="hero"><div class="wrap hero-in">
   <div><h1>Soft light for everyday life.</h1>
     <p class="lead">LUUMIYA brings together skincare, cotton clothing and comfortable footwear, with honest prices that already include GST.</p>
-    <div class="cta"><a class="btn gold" href="shop.html">Shop the collection</a><a class="btn light" href="guides.html">Read our guides</a></div></div>
+    <div class="cta"><a class="btn gold" href="/shop">Shop the collection</a><a class="btn light" href="/guides">Read our guides</a></div></div>
   <div class="arches" aria-label="Shop by category">
-    <a class="arch" href="shop.html?cat=Cosmetics"><strong>Skincare</strong><span data-count="Cosmetics"></span></a>
-    <a class="arch" href="shop.html?cat=Garments"><strong>Garments</strong><span data-count="Garments"></span></a>
-    <a class="arch" href="shop.html?cat=Footwear"><strong>Footwear</strong><span data-count="Footwear"></span></a>
+    <a class="arch" href="/shop?cat=Cosmetics"><strong>Skincare</strong><span data-count="Cosmetics"></span></a>
+    <a class="arch" href="/shop?cat=Garments"><strong>Garments</strong><span data-count="Garments"></span></a>
+    <a class="arch" href="/shop?cat=Footwear"><strong>Footwear</strong><span data-count="Footwear"></span></a>
   </div></div></section>
 <section class="section"><div class="wrap">
-  <div class="sec-head"><div><h2>Featured this season</h2><p>A short edit of what customers reach for first.</p></div><a class="btn ghost sm" href="shop.html">View all products</a></div>
+  <div class="sec-head"><div><h2>Featured this season</h2><p>A short edit of what customers reach for first.</p></div><a class="btn ghost sm" href="/shop">View all products</a></div>
   <div class="grid" id="featured"><div class="loading" style="grid-column:1/-1">Loading products…</div></div></div></section>
 <section class="section tight"><div class="wrap"><div class="values">
   <div><h4>Prices include GST</h4><p>The price you see is the price you pay for the product. Shipping is shown before you confirm.</p></div>
@@ -272,13 +292,13 @@ write(
   <div><h2>Why we named it LUUMIYA</h2>
     <p>The name is built around light. We wanted a small brand that feels calm and clear: clean labels on skincare, breathable cotton on the hanger and shoes that are easy to live in.</p>
     <p>LUUMIYA is run by {SELLER_NAME} from {SELLER_CITY}, {SELLER_STATE}. We list the material, the size and the country of origin on every product page, because you should know what you are buying before you pay.</p>
-    <a class="btn ghost" href="about.html">Read our story</a></div></div></section>
+    <a class="btn ghost" href="/about">Read our story</a></div></div></section>
 <section class="section"><div class="wrap">
-  <div class="sec-head"><div><h2>From the LUUMIYA guides</h2><p>Practical advice on skin, fit and care, written for Indian weather and wardrobes.</p></div><a class="btn ghost sm" href="guides.html">All guides</a></div>
+  <div class="sec-head"><div><h2>From the LUUMIYA guides</h2><p>Practical advice on skin, fit and care, written for Indian weather and wardrobes.</p></div><a class="btn ghost sm" href="/guides">All guides</a></div>
   <div class="guide-grid">
-    <a class="gcard" href="guides/skincare-routine-indian-climate.html"><h3>A simple skincare routine for Indian weather</h3><p>Four steps that work in humid summers and dry winters.</p></a>
-    <a class="gcard" href="guides/choosing-kurta-fit-and-fabric.html"><h3>How to choose a kurta: fit, fabric and care</h3><p>Read the label, measure yourself and keep cotton soft for years.</p></a>
-    <a class="gcard" href="guides/sneaker-fit-and-care.html"><h3>Getting the right sneaker fit</h3><p>When to measure, what to check and how to clean EVA soles.</p></a></div></div></section>
+    <a class="gcard" href="/guides/skincare-routine-indian-climate"><h3>A simple skincare routine for Indian weather</h3><p>Four steps that work in humid summers and dry winters.</p></a>
+    <a class="gcard" href="/guides/choosing-kurta-fit-and-fabric"><h3>How to choose a kurta: fit, fabric and care</h3><p>Read the label, measure yourself and keep cotton soft for years.</p></a>
+    <a class="gcard" href="/guides/sneaker-fit-and-care"><h3>Getting the right sneaker fit</h3><p>When to measure, what to check and how to clean EVA soles.</p></a></div></div></section>
 {AD}''',
     nav="home",
     store=True,
@@ -297,7 +317,7 @@ write(
         "url": f"{SITE}/",
         "potentialAction": {
             "@type": "SearchAction",
-            "target": f"{SITE}/shop.html?q={{search_term_string}}",
+            "target": f"{SITE}/shop?q={{search_term_string}}",
             "query-input": "required name=search_term_string",
         },
     })
@@ -308,7 +328,7 @@ write(
     "shop.html",
     "Shop Skincare, Cotton Garments & Footwear | LUUMIYA",
     f"Browse LUUMIYA skincare, breathable cotton garments and everyday footwear by {SELLER_NAME} ({SELLER_CITY}, {SELLER_STATE}). Filter by category, sort by price and order with GST-inclusive pricing and COD across India.",
-    f'''<section class="page-head"><div class="wrap"><p class="crumbs"><a href="index.html">Home</a> / Shop</p><h1 id="shopTitle">All products</h1><p id="shopIntro">Skincare, garments and footwear from LUUMIYA, priced in rupees with GST included.</p></div></section>
+    f'''<section class="page-head"><div class="wrap"><p class="crumbs"><a href="/">Home</a> / Shop</p><h1 id="shopTitle">All products</h1><p id="shopIntro">Skincare, garments and footwear from LUUMIYA, priced in rupees with GST included.</p></div></section>
 <section class="section tight"><div class="wrap">
   <div class="toolbar"><div class="chips" id="chips" role="group" aria-label="Category"></div>
     <div class="chips" style="align-items:center"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="inStock" style="width:auto"> In stock only</label>
@@ -325,12 +345,12 @@ write(
     changefreq="daily",
     extra_head=webpage_schema(
         "Shop Skincare, Cotton Garments and Footwear",
-        f"{SITE}/shop.html",
+        f"{SITE}/shop",
         "Browse LUUMIYA skincare, cotton garments and everyday footwear priced in INR inclusive of GST.",
         "CollectionPage",
     )
     + "\n"
-    + breadcrumb_schema([("Home", f"{SITE}/"), ("Shop", f"{SITE}/shop.html")]),
+    + breadcrumb_schema([("Home", f"{SITE}/"), ("Shop", f"{SITE}/shop")]),
 )
 
 write(
@@ -344,7 +364,7 @@ write(
     extra_body_attr='data-page="product"',
     og_type="product",
     og_image=f"{SITE}/images/products/LM-VC30-1.jpg",
-    extra_head=breadcrumb_schema([("Home", f"{SITE}/"), ("Shop", f"{SITE}/shop.html"), ("Product", f"{SITE}/product.html")]),
+    extra_head=breadcrumb_schema([("Home", f"{SITE}/"), ("Shop", f"{SITE}/shop"), ("Product", f"{SITE}/product")]),
 )
 
 write(
@@ -382,9 +402,9 @@ write(
     store=True,
     extra_body_attr='data-page="track" data-noconsent',
     priority="0.7",
-    extra_head=webpage_schema("Track Your Order", f"{SITE}/track.html", "Track LUUMIYA orders using your order ID and mobile number.")
+    extra_head=webpage_schema("Track Your Order", f"{SITE}/track", "Track LUUMIYA orders using your order ID and mobile number.")
     + "\n"
-    + breadcrumb_schema([("Home", f"{SITE}/"), ("Track Order", f"{SITE}/track.html")]),
+    + breadcrumb_schema([("Home", f"{SITE}/"), ("Track Order", f"{SITE}/track")]),
 )
 
 write(
@@ -425,11 +445,11 @@ write(
         "@context": "https://schema.org",
         "@type": "ContactPage",
         "name": "Contact LUUMIYA",
-        "url": f"{SITE}/pages/contact.html",
+        "url": f"{SITE}/pages/contact",
         "mainEntity": org_schema(with_contact=True),
     })
     + "</script>\n"
-    + breadcrumb_schema([("Home", f"{SITE}/"), ("Contact Us", f"{SITE}/pages/contact.html")]),
+    + breadcrumb_schema([("Home", f"{SITE}/"), ("Contact Us", f"{SITE}/pages/contact")]),
 )
 
 # ---------------------------------------------------------------- content pages
@@ -438,29 +458,30 @@ write(
     f"About LUUMIYA | {SELLER_NAME}, {SELLER_CITY}, {SELLER_STATE}",
     f"LUUMIYA is a skincare, garments and footwear brand from {SELLER_NAME} in {SELLER_ADDRESS}. Learn how we choose products, price them and look after customers.",
     head("About LUUMIYA", f"A small brand from {SELLER_CITY}, {SELLER_STATE}, built around clear labels, honest pricing and good service.")
-    + f'''<div class="prose">
+    + f'''<section class="section white"><div class="wrap" style="max-width:920px"><article class="prose card">
 <h2>Who we are</h2>
 <p>LUUMIYA is a brand of <strong>{SELLER_NAME}</strong>, a business based in {SELLER_ADDRESS}. We sell three kinds of everyday products: skincare, cotton garments and footwear. Our online store at luumiya.com ships across India.</p>
 <h2>What we care about</h2>
 <h3>Clear information</h3><p>Every product page lists its material or key ingredients, size options, net quantity, country of origin and who markets it. If something is not suitable for returns, we say so before you pay.</p>
 <h3>Honest pricing</h3><p>Prices are shown in rupees and include GST. We show the MRP next to our selling price so you can see the saving. Shipping is calculated at checkout and is free on orders above ₹999.</p>
-<h3>Service you can reach</h3><p>You can track every order with your order ID and mobile number, and you can reach a real person at our support email on working days. Read how we handle <a href="pages/refund-policy.html">returns and refunds</a> and <a href="pages/shipping-policy.html">shipping</a>.</p>
+<h3>Service you can reach</h3><p>You can track every order with your order ID and mobile number, and you can reach a real person at our support email on working days. Read how we handle <a href="/pages/refund-policy">returns and refunds</a> and <a href="/pages/shipping-policy">shipping</a>.</p>
 <h2>How we choose products</h2>
 <p>We start with daily use. Skincare should be simple to follow and gentle to begin with. Clothing should be breathable and hold its shape after many washes. Footwear should be light enough to wear all day. Before a product goes live, we write its description from the product itself, not from marketing copy.</p>
 <h2>Learn more</h2>
-<p>Our <a href="guides.html">guides</a> explain skincare routines, kurta fit and sneaker care. If you need help choosing a size, start with the <a href="size-guide.html">size guide</a>. For anything else, <a href="pages/contact.html">contact us</a>.</p>
-<div class="callout"><strong>Business details.</strong> {SELLER_NAME}, {SELLER_ADDRESS}. Email <a data-cfg-mail="SUPPORT_EMAIL" href="mailto:{SUPPORT_EMAIL}"><span data-cfg="SUPPORT_EMAIL">{SUPPORT_EMAIL}</span></a>.</div></div>{AD}''',
+<p>Our <a href="/guides">guides</a> explain skincare routines, kurta fit and sneaker care. If you need help choosing a size, start with the <a href="/size-guide">size guide</a>. For anything else, <a href="/pages/contact">contact us</a>.</p>
+<div class="callout"><strong>Business details.</strong> {SELLER_NAME}, {SELLER_ADDRESS}. Email <a data-cfg-mail="SUPPORT_EMAIL" href="mailto:{SUPPORT_EMAIL}"><span data-cfg="SUPPORT_EMAIL">{SUPPORT_EMAIL}</span></a>.</div>
+</article></div></section>{AD}''',
     nav="about",
     store=False,
     priority="0.8",
     extra_head=webpage_schema(
         "About LUUMIYA",
-        f"{SITE}/about.html",
+        f"{SITE}/about",
         f"About LUUMIYA, a skincare, garments and footwear brand by {SELLER_NAME} in {SELLER_ADDRESS}.",
         "AboutPage",
     )
     + "\n"
-    + breadcrumb_schema([("Home", f"{SITE}/"), ("About", f"{SITE}/about.html")]),
+    + breadcrumb_schema([("Home", f"{SITE}/"), ("About", f"{SITE}/about")]),
 )
 
 faqs = [
@@ -478,11 +499,11 @@ faqs = [
     ),
     (
         "How much does shipping cost and how long does it take?",
-        "Shipping is free on orders above ₹999 and ₹49 below that. We dispatch within 1 to 3 business days and delivery usually takes 3 to 7 business days, depending on your pincode. See the <a href='pages/shipping-policy.html'>Shipping Policy</a>.",
+        "Shipping is free on orders above ₹999 and ₹49 below that. We dispatch within 1 to 3 business days and delivery usually takes 3 to 7 business days, depending on your pincode. See the <a href='/pages/shipping-policy'>Shipping Policy</a>.",
     ),
     (
         "How can I track my order?",
-        "Go to <a href='track.html'>Track order</a> and enter your order ID and the mobile number you used at checkout. Once the parcel ships, the courier name and tracking number appear there.",
+        "Go to <a href='/track'>Track order</a> and enter your order ID and the mobile number you used at checkout. Once the parcel ships, the courier name and tracking number appear there.",
     ),
     (
         "Can I cancel my order?",
@@ -490,7 +511,7 @@ faqs = [
     ),
     (
         "What is your return policy?",
-        f"Returns and refunds are accepted <strong>only after</strong> you send proper, uncut unboxing video proof by email to <a href='mailto:{SUPPORT_EMAIL}'>{SUPPORT_EMAIL}</a>, followed by team review and approval. Garments and footwear can be requested within 7 days of delivery if unused, unwashed and with original tags. Opened skincare products cannot be returned for hygiene reasons unless received damaged, defective or incorrect with valid unboxing video proof. Full details are in our <a href='pages/refund-policy.html'>Refund and Returns Policy</a>.",
+        f"Returns and refunds are accepted <strong>only after</strong> you send proper, uncut unboxing video proof by email to <a href='mailto:{SUPPORT_EMAIL}'>{SUPPORT_EMAIL}</a>, followed by team review and approval. Garments and footwear can be requested within 7 days of delivery if unused, unwashed and with original tags. Opened skincare products cannot be returned for hygiene reasons unless received damaged, defective or incorrect with valid unboxing video proof. Full details are in our <a href='/pages/refund-policy'>Refund and Returns Policy</a>.",
     ),
     (
         "When will I get my refund?",
@@ -502,7 +523,7 @@ faqs = [
     ),
     (
         "How do I choose my size?",
-        "Use our <a href='size-guide.html'>size guide</a> and compare it with a garment that fits you well. If you are between sizes, choose the larger one for a relaxed fit. Exchanges for size are accepted within the 7-day return window subject to unboxing video proof and inspection.",
+        "Use our <a href='/size-guide'>size guide</a> and compare it with a garment that fits you well. If you are between sizes, choose the larger one for a relaxed fit. Exchanges for size are accepted within the 7-day return window subject to unboxing video proof and inspection.",
     ),
     (
         "Is my skincare suitable for sensitive skin?",
@@ -514,7 +535,7 @@ faqs = [
     ),
     (
         "How do I contact you?",
-        f"Use the form on our <a href='pages/contact.html'>Contact page</a> or email <a href='mailto:{SUPPORT_EMAIL}'>{SUPPORT_EMAIL}</a>. We reply within one to two business days, Monday to Saturday.",
+        f"Use the form on our <a href='/pages/contact'>Contact page</a> or email <a href='mailto:{SUPPORT_EMAIL}'>{SUPPORT_EMAIL}</a>. We reply within one to two business days, Monday to Saturday.",
     ),
 ]
 
@@ -536,14 +557,14 @@ write(
     "Frequently Asked Questions | LUUMIYA",
     "Answers about ordering, GST, payments, shipping time, mandatory unboxing video returns, refunds, sizing and tracking at LUUMIYA.",
     head("Frequently asked questions", "Quick answers about orders, delivery, returns and products.")
-    + '<div class="prose faq">'
+    + '<section class="section white"><div class="wrap" style="max-width:920px"><article class="prose card faq">'
     + "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in faqs)
-    + '<p style="margin-top:24px">Still stuck? <a href="pages/contact.html">Contact us</a> and we will help.</p></div>'
+    + '<p style="margin-top:24px">Still stuck? <a href="/pages/contact">Contact us</a> and we will help.</p></article></div></section>'
     + AD,
     nav="",
     store=False,
     priority="0.7",
-    extra_head=faq_jsonld + "\n" + breadcrumb_schema([("Home", f"{SITE}/"), ("FAQ", f"{SITE}/faq.html")]),
+    extra_head=faq_jsonld + "\n" + breadcrumb_schema([("Home", f"{SITE}/"), ("FAQ", f"{SITE}/faq")]),
 )
 
 write(
@@ -551,7 +572,7 @@ write(
     "Size Guide for Cotton Garments & Footwear | LUUMIYA",
     "Find your exact fit with LUUMIYA's size guide for tees, cotton kurtas and UK/India footwear sizes. Includes step-by-step measurement tips and 7-day size exchange details.",
     head("Size guide", "Use these charts as a starting point. For the most accurate fit, compare with a garment or shoe that you already own and like.")
-    + f'''<div class="prose">
+    + f'''<section class="section white"><div class="wrap" style="max-width:920px"><article class="prose card">
 <h2>How to measure</h2>
 <ul><li><strong>Chest:</strong> Measure around the fullest part of your chest, under the arms, keeping the tape level.</li><li><strong>Length:</strong> Measure from the highest point of the shoulder down to where you want the hem to fall.</li><li><strong>Foot:</strong> Stand on a sheet of paper, mark the heel and the longest toe, and measure the distance in centimetres. Measure in the evening, when feet are slightly larger.</li></ul>
 <h2>Tees and kurtas (body chest, inches)</h2>
@@ -562,18 +583,19 @@ write(
 <table><thead><tr><th>UK/India size</th><th>Foot length (cm, approx.)</th></tr></thead><tbody>
 <tr><td>6</td><td>24.1</td></tr><tr><td>7</td><td>25.0</td></tr><tr><td>8</td><td>25.9</td></tr><tr><td>9</td><td>26.7</td></tr><tr><td>10</td><td>27.6</td></tr></tbody></table>
 <p class="small muted">Leave about 1 cm between your longest toe and the end of the shoe. Between two sizes? Choose the larger one.</p>
-<div class="callout">Sizes can vary slightly between styles. Any product-specific measurements appear on its product page. If a size does not work, you can exchange it within 7 days. See the <a href="pages/refund-policy.html">returns policy</a>.</div></div>{AD}''',
+<div class="callout">Sizes can vary slightly between styles. Any product-specific measurements appear on its product page. If a size does not work, you can exchange it within 7 days. See the <a href="/pages/refund-policy">returns policy</a>.</div>
+</article></div></section>{AD}''',
     nav="",
     store=False,
     og_image=f"{SITE}/images/products/LM-KURTA-1.jpg",
     priority="0.7",
     extra_head=webpage_schema(
         "Size Guide for Cotton Garments and Footwear",
-        f"{SITE}/size-guide.html",
+        f"{SITE}/size-guide",
         "Measurement instructions and size charts for LUUMIYA cotton garments and UK/India footwear.",
     )
     + "\n"
-    + breadcrumb_schema([("Home", f"{SITE}/"), ("Size Guide", f"{SITE}/size-guide.html")]),
+    + breadcrumb_schema([("Home", f"{SITE}/"), ("Size Guide", f"{SITE}/size-guide")]),
 )
 
 # ---------------------------------------------------------------- guides
@@ -592,7 +614,7 @@ guides = [
 <h2>Step 4: Wear sunscreen every day</h2><p>Sunscreen is the most useful step for long-term skin health. Use a broad-spectrum SPF 30 or higher, apply it as the last step of your morning routine, and reapply every two to three hours when outdoors.</p>
 <h2>Patch test first</h2><p>Before using any new product, apply a small amount on your inner forearm and wait 24 hours. If you see redness, itching or swelling, do not use it. Persistent skin concerns such as severe acne, rashes or pigmentation should be seen by a dermatologist.</p>
 <div class="callout"><strong>Note.</strong> This guide is general information, not medical advice. Cosmetic products are not intended to treat or cure any condition.</div>
-<p>Explore our <a href="../shop.html?cat=Cosmetics">skincare range</a> to build a routine, and read the ingredient list on each page before you buy.</p>''',
+<p>Explore our <a href="/shop?cat=Cosmetics">skincare range</a> to build a routine, and read the ingredient list on each page before you buy.</p>''',
     ),
     (
         "choosing-kurta-fit-and-fabric",
@@ -605,10 +627,10 @@ guides = [
 <h2>Start with fabric</h2><p>Cotton is breathable and absorbs sweat, which makes it the practical choice for Indian summers. Look at the label for the fibre content. A garment marked 100% cotton behaves differently from a cotton blend: it breathes better but may shrink and crease more.</p>
 <p>For tees and casual kurtas, weight is expressed in GSM (grams per square metre). Around 140 to 180 GSM feels light and airy, while 220 to 260 GSM feels structured and holds its shape.</p>
 <h2>Choose the fit you actually want</h2><p>Relaxed fits are cut wider through the body and sleeves, so they sit away from the skin and suit warm weather. Tailored fits follow the body more closely. If you are between sizes, a relaxed cut usually allows you to size down, while a tailored cut is safer one size up.</p>
-<h2>Measure before you buy</h2><p>Measure your chest and compare it with the garment chest in the <a href="../size-guide.html">size guide</a>. Also check length: a kurta that falls to mid-thigh suits most body types and is easy to wear with trousers or pyjamas.</p>
+<h2>Measure before you buy</h2><p>Measure your chest and compare it with the garment chest in the <a href="/size-guide">size guide</a>. Also check length: a kurta that falls to mid-thigh suits most body types and is easy to wear with trousers or pyjamas.</p>
 <h2>Care so it lasts</h2>
 <ul><li>Wash dark colours separately in cold water for the first few washes.</li><li>Turn the garment inside out to protect the surface.</li><li>Dry in the shade. Direct sun fades colour and weakens fibres.</li><li>Iron on the cotton setting while slightly damp for a smooth finish.</li></ul>
-<p>Browse our <a href="../shop.html?cat=Garments">garments collection</a> and check the fabric and care details listed on each product page.</p>''',
+<p>Browse our <a href="/shop?cat=Garments">garments collection</a> and check the fabric and care details listed on each product page.</p>''',
     ),
     (
         "sneaker-fit-and-care",
@@ -618,19 +640,19 @@ guides = [
         "LM-SHOE-1.jpg",
         f'''
 <p>Sneakers that fit well make long days easier on your feet and knees. A few simple checks help you get the size right the first time.</p>
-<h2>Measure in the evening</h2><p>Feet swell slightly through the day. Measure them in the evening, standing, on a sheet of paper. Mark the heel and the longest toe and measure the length in centimetres, then compare it with the chart in our <a href="../size-guide.html">size guide</a>.</p>
+<h2>Measure in the evening</h2><p>Feet swell slightly through the day. Measure them in the evening, standing, on a sheet of paper. Mark the heel and the longest toe and measure the length in centimetres, then compare it with the chart in our <a href="/size-guide">size guide</a>.</p>
 <h2>What a good fit feels like</h2>
 <ul><li>About one thumb's width of space in front of your longest toe.</li><li>Your heel stays in place when you walk, without rubbing.</li><li>Your toes can spread and wiggle freely.</li><li>The shoe feels comfortable straight away. Good sneakers need little breaking in.</li></ul>
 <h2>Wear the right socks</h2><p>Try shoes on with the socks you will actually wear. Thick socks need slightly more room than thin cotton ones.</p>
 <h2>Cleaning EVA soles and knit uppers</h2><p>Remove the laces. Brush off dry dirt with a soft brush. Mix a small amount of mild detergent with lukewarm water, clean the upper gently with a cloth, and wipe the sole with a damp sponge. Avoid soaking, hot water and bleach, which can weaken glue and fade colour. Let the shoes air dry away from direct sun.</p>
 <h2>Make them last</h2><p>Rotate between two pairs if you can, so cushioning recovers between wears. Replace shoes when the sole is visibly worn, the cushioning feels flat or your feet begin to ache.</p>
-<p>See our <a href="../shop.html?cat=Footwear">footwear range</a> and read the care instructions on each product page.</p>''',
+<p>See our <a href="/shop?cat=Footwear">footwear range</a> and read the care instructions on each product page.</p>''',
     ),
 ]
 
 guide_cards = ""
 for slug, title, desc, blurb, img, body in guides:
-    g_url = f"{SITE}/guides/{slug}.html"
+    g_url = f"{SITE}/guides/{slug}"
     g_img = f"{SITE}/images/products/{img}"
     art_ld = (
         '<script type="application/ld+json">'
@@ -647,21 +669,21 @@ for slug, title, desc, blurb, img, body in guides:
             "mainEntityOfPage": {"@type": "WebPage", "@id": g_url},
         })
         + "</script>\n"
-        + breadcrumb_schema([("Home", f"{SITE}/"), ("Guides", f"{SITE}/guides.html"), (title, g_url)])
+        + breadcrumb_schema([("Home", f"{SITE}/"), ("Guides", f"{SITE}/guides"), (title, g_url)])
     )
     write(
         f"guides/{slug}.html",
         f"{title} | LUUMIYA Guides",
         desc,
-        head(title, f"Published {TODAY} by the LUUMIYA team.", '<p class="crumbs"><a href="../index.html">Home</a> / <a href="../guides.html">Guides</a></p>')
-        + f'<div class="prose">{body}</div>{AD}',
+        head(title, f"Published {TODAY} by the LUUMIYA team.", '<p class="crumbs"><a href="/">Home</a> / <a href="/guides">Guides</a></p>')
+        + f'<section class="section white"><div class="wrap" style="max-width:920px"><article class="prose card">{body}</article></div></section>{AD}',
         nav="guides",
         og_type="article",
         og_image=g_img,
         priority="0.8",
         extra_head=f'<meta property="article:published_time" content="{ISO}">\n<meta property="article:modified_time" content="{ISO}">\n' + art_ld,
     )
-    guide_cards += f'<a class="gcard" href="guides/{slug}.html"><h3>{title}</h3><p>{blurb}</p></a>\n'
+    guide_cards += f'<a class="gcard" href="/guides/{slug}"><h3>{title}</h3><p>{blurb}</p></a>\n'
 
 write(
     "guides.html",
@@ -674,12 +696,12 @@ write(
     changefreq="weekly",
     extra_head=webpage_schema(
         "LUUMIYA Guides",
-        f"{SITE}/guides.html",
+        f"{SITE}/guides",
         "Practical skincare, kurta fit and sneaker care guides from LUUMIYA.",
         "CollectionPage",
     )
     + "\n"
-    + breadcrumb_schema([("Home", f"{SITE}/"), ("Guides", f"{SITE}/guides.html")]),
+    + breadcrumb_schema([("Home", f"{SITE}/"), ("Guides", f"{SITE}/guides")]),
 )
 
 # ---------------------------------------------------------------- legal policies
@@ -694,10 +716,10 @@ legal(
 <table><thead><tr><th>Stage</th><th>Typical time</th></tr></thead><tbody><tr><td>Order processing and dispatch</td><td>1 to 3 business days</td></tr><tr><td>Metro cities and major towns</td><td>3 to 5 business days after dispatch</td></tr><tr><td>Other locations and remote areas</td><td>5 to 8 business days after dispatch</td></tr></tbody></table>
 <p>These are estimates. Festivals, weather, strikes and other events outside our control can cause delays.</p>
 <h2>Shipping charges</h2><ul><li>Orders above ₹999: free shipping.</li><li>Orders of ₹999 or less: flat ₹49.</li><li>Cash on delivery may carry a small handling fee, always shown at checkout before you pay.</li></ul>
-<h2>Tracking</h2><p>Once your order is shipped, you can follow it on our <a href="../track.html">Track order</a> page using your order ID and mobile number. The courier name and tracking number appear after dispatch.</p>
+<h2>Tracking</h2><p>Once your order is shipped, you can follow it on our <a href="/track">Track order</a> page using your order ID and mobile number. The courier name and tracking number appear after dispatch.</p>
 <h2>Delivery attempts</h2><p>The courier usually attempts delivery up to three times. Please keep your phone reachable and, for cash on delivery orders, keep the exact amount ready. If a parcel returns to us because of wrong address details or repeated refusal, we will refund prepaid orders only after the parcel returns to us and after deducting forward and return shipping costs.</p>
-<h2>Damaged parcels</h2><p>Please check the parcel on delivery. If the outer packaging is torn or tampered with, do not accept it and tell us. If you find damage after opening, record an uncut unboxing video and follow the mandatory email proof and review steps in our <a href="refund-policy.html">Refund and Returns Policy</a>.</p>
-<h2>Need help?</h2><p>Write to us through the <a href="contact.html">Contact page</a> or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a> with your order ID.</p>''',
+<h2>Damaged parcels</h2><p>Please check the parcel on delivery. If the outer packaging is torn or tampered with, do not accept it and tell us. If you find damage after opening, record an uncut unboxing video and follow the mandatory email proof and review steps in our <a href="/pages/refund-policy">Refund and Returns Policy</a>.</p>
+<h2>Need help?</h2><p>Write to us through the <a href="/pages/contact">Contact page</a> or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a> with your order ID.</p>''',
 )
 
 legal(
@@ -737,7 +759,7 @@ legal(
 <h2>6. Items we cannot accept</h2>
 <p>Requests without proper unboxing video proof via email, or items that are worn, washed, altered, stained, missing original tags/packaging, or raised after the return window, will be rejected. If a returned parcel fails physical inspection, no refund will be issued and the item may be returned to you at your shipping cost.</p>
 <h2>Questions &amp; Grievance Support</h2>
-<p>Reach our support team Monday to Saturday, 10:00 AM to 6:00 PM IST, through the <a href="contact.html">Contact page</a> or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
+<p>Reach our support team Monday to Saturday, 10:00 AM to 6:00 PM IST, through the <a href="/pages/contact">Contact page</a> or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
 )
 
 legal(
@@ -748,12 +770,12 @@ legal(
     f'''
 <p>These terms govern your use of luumiya.com and your purchases from <strong>{SELLER_NAME}</strong> ({SELLER_ADDRESS}), trading as <strong>LUUMIYA</strong> ("we", "us"). By browsing or placing an order you agree to them.</p>
 <h2>1. Who can buy</h2><p>You must be at least 18 years old and able to enter a binding contract under Indian law to place an order.</p>
-<h2>2. Products and information</h2><p>We try to describe products, sizes and prices accurately. Colours may look slightly different on different screens. See our <a href="disclaimer.html">Disclaimer</a> for details. Each product page shows the MRP, selling price, country of origin and the marketer's details.</p>
+<h2>2. Products and information</h2><p>We try to describe products, sizes and prices accurately. Colours may look slightly different on different screens. See our <a href="/pages/disclaimer">Disclaimer</a> for details. Each product page shows the MRP, selling price, country of origin and the marketer's details.</p>
 <h2>3. Prices and taxes</h2><p>All prices are in Indian rupees and include GST. Shipping charges, if any, are shown before you confirm your order. If a price is listed wrongly because of an obvious error, we may cancel the order and refund any amount paid.</p>
 <h2>4. Placing and accepting orders</h2><p>You need to sign in with your account to place an order, so that we can link the order, invoice and tracking to you. Your order is an offer to buy. We accept it when we send an order confirmation. We may decline or cancel an order for reasons such as stock unavailability, a pricing error, an unserviceable pincode or suspected fraud, and will refund any payment received.</p>
 <h2>5. Payment</h2><p>We accept online payments through Razorpay and, where offered, cash on delivery. Online payments are subject to Razorpay's terms and your bank's rules. For cash on delivery, please keep the exact amount ready.</p>
-<h2>6. Shipping and delivery</h2><p>Delivery timelines are estimates and may be affected by courier delays, weather and local restrictions. Risk of loss passes to you when the parcel is delivered. Please read the <a href="shipping-policy.html">Shipping Policy</a>.</p>
-<h2>7. Returns, exchanges and refunds</h2><p>Our <a href="refund-policy.html">Refund and Returns Policy</a> (including mandatory uncut unboxing video proof via email, team review and approval, and deduction of applicable shipping charges) forms part of these terms.</p>
+<h2>6. Shipping and delivery</h2><p>Delivery timelines are estimates and may be affected by courier delays, weather and local restrictions. Risk of loss passes to you when the parcel is delivered. Please read the <a href="/pages/shipping-policy">Shipping Policy</a>.</p>
+<h2>7. Returns, exchanges and refunds</h2><p>Our <a href="/pages/refund-policy">Refund and Returns Policy</a> (including mandatory uncut unboxing video proof via email, team review and approval, and deduction of applicable shipping charges) forms part of these terms.</p>
 <h2>8. Your account and conduct</h2><p>You agree to provide correct information, not to misuse the site, attempt to access admin areas or other users' data, interfere with security, or use automated tools to scrape or overload the site.</p>
 <h2>9. Intellectual property</h2><p>The LUUMIYA name, logo, product photographs, text and design belong to {SELLER_NAME} or its licensors. You may not copy or reuse them for commercial purposes without written permission.</p>
 <h2>10. Limitation of liability</h2><p>To the extent permitted by law, we are not liable for indirect or consequential loss. Our total liability for any order is limited to the amount you paid for that order. Nothing in these terms limits your rights under the Consumer Protection Act, 2019.</p>
@@ -785,7 +807,7 @@ legal(
 <tr><td>Google (Firebase Authentication and Firestore, AdSense)</td><td>Signing you in, storing orders securely and serving advertisements</td></tr>
 <tr><td>Authorities</td><td>When required by law or a valid legal order</td></tr></tbody></table>
 <h2>4. Cookies and similar storage</h2>
-<p>We use browser storage to remember your shopping bag and your cookie choice. If advertising is enabled, Google and its partners may use cookies to serve ads based on your visits to this and other websites. Read our <a href="cookie-policy.html">Cookie Policy</a>. You can manage Google ad personalisation at <a href="https://adssettings.google.com" target="_blank" rel="noopener">adssettings.google.com</a>, and learn how Google uses data at <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">policies.google.com/technologies/partner-sites</a>.</p>
+<p>We use browser storage to remember your shopping bag and your cookie choice. If advertising is enabled, Google and its partners may use cookies to serve ads based on your visits to this and other websites. Read our <a href="/pages/cookie-policy">Cookie Policy</a>. You can manage Google ad personalisation at <a href="https://adssettings.google.com" target="_blank" rel="noopener">adssettings.google.com</a>, and learn how Google uses data at <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">policies.google.com/technologies/partner-sites</a>.</p>
 <h2>5. How long we keep data</h2>
 <p>We keep order and invoice records for as long as required by GST and income tax laws, usually up to eight years. Contact form messages are kept for up to two years. We delete or anonymise other data when it is no longer needed.</p>
 <h2>6. Your rights</h2>
@@ -797,7 +819,7 @@ legal(
 <h2>9. Third-party links</h2>
 <p>Our site may link to other websites. Their privacy practices are their own, so please read their policies.</p>
 <h2>10. Changes and contact</h2>
-<p>We may update this policy and will change the date above when we do. Questions or complaints: contact our Grievance Officer ({SELLER_NAME}, {SELLER_ADDRESS}) through the <a href="contact.html">Contact page</a> or at <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
+<p>We may update this policy and will change the date above when we do. Questions or complaints: contact our Grievance Officer ({SELLER_NAME}, {SELLER_ADDRESS}) through the <a href="/pages/contact">Contact page</a> or at <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
 )
 
 legal(
@@ -817,7 +839,7 @@ legal(
 <h2>Advertising cookies</h2><p>When advertising is enabled, third-party vendors including Google use cookies to serve ads based on your prior visits to this and other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to our site and other sites on the internet.</p>
 <ul><li>Choose <strong>Essential only</strong> and we ask Google to show non-personalised ads.</li><li>You can opt out of personalised advertising at <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google Ads Settings</a>.</li><li>You can learn more at <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">How Google uses information from sites that use its services</a>.</li></ul>
 <h2>Managing cookies</h2><p>You can block or delete cookies in your browser settings. If you clear local storage, your bag will be emptied. Blocking essential storage may stop the bag and checkout from working.</p>
-<h2>More information</h2><p>See our <a href="privacy-policy.html">Privacy Policy</a>, <a href="contact.html">contact us</a>, or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
+<h2>More information</h2><p>See our <a href="/pages/privacy-policy">Privacy Policy</a>, <a href="/pages/contact">contact us</a>, or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
 )
 
 legal(
@@ -826,23 +848,23 @@ legal(
     f"LUUMIYA disclaimer by {SELLER_NAME} ({SELLER_ADDRESS}): product information, colour and size variation, cosmetic skincare usage, advertising disclosure, external links and limitation of liability.",
     "Disclaimer",
     f'''
-<h2>General information</h2><p>The content on luumiya.com, operated by <strong>{SELLER_NAME}</strong> ({SELLER_ADDRESS}), including product pages and <a href="../guides.html">guides</a>, is provided for general information only. We work to keep it accurate and up to date, but we make no warranty that it is complete or error-free.</p>
+<h2>General information</h2><p>The content on luumiya.com, operated by <strong>{SELLER_NAME}</strong> ({SELLER_ADDRESS}), including product pages and <a href="/guides">guides</a>, is provided for general information only. We work to keep it accurate and up to date, but we make no warranty that it is complete or error-free.</p>
 <h2>Product information and appearance</h2><p>Product photographs and illustrations are for reference. Actual colours, textures and packaging may differ slightly because of screen settings, lighting and manufacturing batches. Garment measurements may vary by a small tolerance.</p>
 <h2>Skincare and cosmetic products</h2>
 <ul><li>Cosmetic products are intended for external use only and are not medicines. They do not diagnose, treat, cure or prevent any disease or medical condition.</li><li>Results vary from person to person and depend on skin type, usage and lifestyle.</li><li>Read the ingredient list and instructions before use. Do a patch test first. Stop using a product and consult a doctor if you experience irritation, allergy or discomfort.</li><li>Keep out of reach of children and away from eyes. Store in a cool, dry place.</li></ul>
 <h2>No professional advice</h2><p>Guides and articles on this site are educational. They are not medical, dermatological or other professional advice. Speak to a qualified professional about your specific situation.</p>
-<h2>Pricing and availability</h2><p>Prices and stock can change without notice. If a product is listed at a clearly wrong price, we may cancel the order and refund your payment. See our <a href="terms.html">Terms and Conditions</a>.</p>
-<h2>Advertising disclosure</h2><p>We may display advertisements, including ads served by Google AdSense, on some content pages. Advertisers are independent, and we do not endorse the products or services in third-party ads. Ads are never shown in your bag, checkout or order pages. See our <a href="cookie-policy.html">Cookie Policy</a>.</p>
+<h2>Pricing and availability</h2><p>Prices and stock can change without notice. If a product is listed at a clearly wrong price, we may cancel the order and refund your payment. See our <a href="/pages/terms">Terms and Conditions</a>.</p>
+<h2>Advertising disclosure</h2><p>We may display advertisements, including ads served by Google AdSense, on some content pages. Advertisers are independent, and we do not endorse the products or services in third-party ads. Ads are never shown in your bag, checkout or order pages. See our <a href="/pages/cookie-policy">Cookie Policy</a>.</p>
 <h2>External links</h2><p>We may link to external websites for your convenience. We do not control them and are not responsible for their content or privacy practices.</p>
 <h2>Limitation of liability</h2><p>To the extent permitted by Indian law, {SELLER_NAME} ({SELLER_ADDRESS}) is not responsible for loss or damage arising from use of this website or reliance on its content. This does not affect your statutory rights as a consumer in India.</p>
-<h2>Contact</h2><p>Questions about this disclaimer? <a href="contact.html">Contact us</a> or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
+<h2>Contact</h2><p>Questions about this disclaimer? <a href="/pages/contact">Contact us</a> or email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>''',
 )
 
 write(
     "404.html",
     "Page Not Found | LUUMIYA",
     "The page you requested could not be found on LUUMIYA.",
-    '<section class="page-head"><div class="wrap"><h1>Page not found</h1><p>That page does not exist or may have moved.</p><p style="margin-top:18px"><a class="btn gold" href="/index.html">Back to home</a> <a class="btn ghost" href="/shop.html">Browse shop</a></p></div></section>',
+    '<section class="page-head"><div class="wrap"><h1>Page not found</h1><p>That page does not exist or may have moved.</p><p style="margin-top:18px"><a class="btn gold" href="/">Back to home</a> <a class="btn ghost" href="/shop">Browse shop</a></p></div></section>',
     robots="noindex,follow",
     canonical=False,
 )
@@ -858,6 +880,6 @@ with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as out:
     )
 with open(os.path.join(ROOT, "robots.txt"), "w", encoding="utf-8") as out:
     out.write(
-        f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /cart.html\nDisallow: /checkout.html\nDisallow: /account.html\n\nSitemap: {SITE}/sitemap.xml\n"
+        f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /account\n\nSitemap: {SITE}/sitemap.xml\n"
     )
 print(f"Generated {len(pages_written)} indexable pages + sitemap.xml + robots.txt")
