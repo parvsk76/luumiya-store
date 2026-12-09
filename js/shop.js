@@ -1,59 +1,119 @@
 /* Storefront page logic. Page chosen via <body data-page="...">. */
 (function () {
   const UI_OBJ = window.UI || {};
-  const FALLBACK_STORE = window.Store || {};
-  const getStore = () => window.Store || FALLBACK_STORE;
-  const { $, $$, INR, esc, pct, toast, art, card } = UI_OBJ;
-  if (!$ || !$$ || !INR || !esc || !pct || !toast || !art || !card) return;
+  const getStore = () => window.Store || {};
+
+  const $ = UI_OBJ.$ || ((sel, root = document) => root.querySelector(sel));
+  const $$ = UI_OBJ.$$ || ((sel, root = document) => Array.from(root.querySelectorAll(sel)));
+  const INR =
+    UI_OBJ.INR ||
+    ((n) =>
+      '₹' +
+      Number(n || 0).toLocaleString('en-IN', {
+        maximumFractionDigits: 0
+      }));
+  const esc =
+    UI_OBJ.esc ||
+    ((s) =>
+      String(s ?? '').replace(/[&<>"']/g, (c) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+      ));
+  const pct =
+    UI_OBJ.pct ||
+    ((p) => {
+      const mrp = Number(p && p.mrp);
+      const price = Number(p && p.price);
+      if (!mrp || !price || mrp <= price) return 0;
+      return Math.round(((mrp - price) / mrp) * 100);
+    });
+  const toast =
+    UI_OBJ.toast ||
+    ((msg) => {
+      try {
+        console.info(msg);
+      } catch (_) {}
+    });
+  const art =
+    UI_OBJ.art ||
+    ((p, idx = 0) => {
+      const imgs = Array.isArray(p && p.images) ? p.images.filter(Boolean) : [];
+      const src = imgs[idx] || imgs[0] || '';
+      return src
+        ? `<img src="${esc(src)}" alt="${esc((p && p.title) || 'Product')}" loading="lazy" decoding="async">`
+        : `<div class="ph">${esc((p && p.title) || 'LUUMIYA')}</div>`;
+    });
+  const card =
+    UI_OBJ.card ||
+    ((p) => {
+      const id = esc(p && p.id);
+      const title = esc((p && p.title) || 'Product');
+      const cat = esc((p && p.category) || '');
+      const off = pct(p);
+      return `<article class="card"><a href="/product?id=${encodeURIComponent(p && p.id)}"><div class="thumb">${art(
+        p,
+        0
+      )}</div><div class="body"><div class="cat">${cat}</div><h3>${title}</h3><div class="price"><b>${INR(
+        p && p.price
+      )}</b>${
+        Number(p && p.mrp) > Number(p && p.price)
+          ? `<s>${INR(p && p.mrp)}</s>${off ? `<span class="off">${off}% off</span>` : ''}`
+          : ''
+      }</div></div></a></article>`;
+    });
 
   const page = document.body && document.body.dataset ? document.body.dataset.page : '';
   const qs = new URLSearchParams(location.search);
   const cfg = () => window.CONFIG || {};
 
   const INTRO = {
-    Cosmetics: 'Simple skincare built around ingredients you can read on the label. Patch test, use as directed and pair with daily sunscreen.',
-    Garments: 'Everyday clothing in breathable cotton, cut for Indian weather and made to last through repeated washing.',
+    Cosmetics:
+      'Simple skincare built around ingredients you can read on the label. Patch test, use as directed and pair with daily sunscreen.',
+    Garments:
+      'Everyday clothing in breathable cotton, cut for Indian weather and made to last through repeated washing.',
     Footwear: 'Cushioned, lightweight footwear for long days. Check the size guide before you order.'
   };
 
-  const GICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
+  const GICON =
+    '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 
-  const signInPanel = (title, text) => {
-    const Store = getStore();
-    return `<div class="panel" style="margin:36px auto;max-width:460px">
-      <h2 style="margin-top:0">${esc(title)}</h2>
-      <p class="muted small">${esc(text)}</p>
-      <div style="display:flex;gap:8px;margin:16px 0;flex-wrap:wrap">
-        <button class="btn sm" id="tabLogin" type="button" aria-pressed="true">Sign in</button>
-        <button class="btn ghost sm" id="tabSignup" type="button" aria-pressed="false">Create account</button>
-        <button class="btn ghost sm" id="tabReset" type="button" aria-pressed="false">Forgot password</button>
+  const signInPanel = (title, text) => `<div class="panel" style="margin:36px auto;max-width:460px">
+    <h2 style="margin-top:0">${esc(title)}</h2>
+    <p class="muted small">${esc(text)}</p>
+    <div style="display:flex;gap:8px;margin:16px 0;flex-wrap:wrap">
+      <button class="btn sm" id="tabLogin" type="button" aria-pressed="true">Sign in</button>
+      <button class="btn ghost sm" id="tabSignup" type="button" aria-pressed="false">Create account</button>
+      <button class="btn ghost sm" id="tabReset" type="button" aria-pressed="false">Forgot password</button>
+    </div>
+    <form id="authEmailForm" novalidate>
+      <div id="nameWrap" style="display:none;margin-bottom:12px">
+        <label class="f">Full name<input id="authName" type="text" autocomplete="name" placeholder="Your name"></label>
       </div>
-      <form id="authEmailForm" novalidate>
-        <div id="nameWrap" style="display:none;margin-bottom:12px">
-          <label class="f">Full name<input id="authName" type="text" autocomplete="name" placeholder="Your name"></label>
-        </div>
-        <div style="margin-bottom:12px">
-          <label class="f">Email address<input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required></label>
-        </div>
-        <div id="passWrap" style="margin-bottom:14px">
-          <label class="f">Password<input id="authPass" type="password" autocomplete="current-password" placeholder="Enter password" required></label>
-        </div>
-        <button class="btn gold block" id="authSubmit" type="submit">Sign in</button>
-      </form>
-      <p class="small" id="authMsg" role="status" style="margin:10px 0 0;color:var(--ok)"></p>
-      <p class="err" id="gerr" role="alert" style="margin:8px 0 0"></p>
-      <hr style="margin:18px 0;border:0;border-top:1px solid var(--line,#e5e5e5)">
-      <button class="btn ghost block" id="gsign" type="button">${GICON} Continue with Google</button>
-      ${Store.mode === 'local' ? '<p class="small muted" style="margin-top:10px">Demo mode: this simulates sign-in so you can test the flow. Real sign-in turns on after Firebase setup.</p>' : ''}
-    </div>`;
-  };
+      <div style="margin-bottom:12px">
+        <label class="f">Email address<input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+      </div>
+      <div id="passWrap" style="margin-bottom:14px">
+        <label class="f">Password<input id="authPass" type="password" autocomplete="current-password" placeholder="Enter password" required></label>
+      </div>
+      <button class="btn gold block" id="authSubmit" type="submit">Sign in</button>
+    </form>
+    <p class="small" id="authMsg" role="status" style="margin:10px 0 0;color:var(--ok)"></p>
+    <p class="err" id="gerr" role="alert" style="margin:8px 0 0"></p>
+    <hr style="margin:18px 0;border:0;border-top:1px solid var(--line,#e5e5e5)">
+    <button class="btn ghost block" id="gsign" type="button">${GICON} Continue with Google</button>
+    ${
+      getStore().mode === 'local'
+        ? '<p class="small muted" style="margin-top:10px">Demo mode: this simulates sign-in so you can test the flow. Real sign-in turns on after Firebase setup.</p>'
+        : ''
+    }
+  </div>`;
 
-  const getCompatAuth = () => (window.firebase && typeof window.firebase.auth === 'function' ? window.firebase.auth() : null);
+  const getCompatAuth = () =>
+    window.firebase && typeof window.firebase.auth === 'function' ? window.firebase.auth() : null;
 
   const authActions = {
     async googleSignIn() {
-      const Store = getStore();
-      if (Store.Auth && typeof Store.Auth.signIn === 'function') return Store.Auth.signIn();
+      const st = getStore();
+      if (st.Auth && typeof st.Auth.signIn === 'function') return st.Auth.signIn();
       const fbAuth = getCompatAuth();
       if (fbAuth && window.firebase.auth.GoogleAuthProvider) {
         return fbAuth.signInWithPopup(new window.firebase.auth.GoogleAuthProvider());
@@ -61,22 +121,22 @@
       throw new Error('Google sign-in is not configured.');
     },
     async signOut() {
-      const Store = getStore();
-      if (Store.Auth && typeof Store.Auth.signOut === 'function') return Store.Auth.signOut();
+      const st = getStore();
+      if (st.Auth && typeof st.Auth.signOut === 'function') return st.Auth.signOut();
       const fbAuth = getCompatAuth();
       if (fbAuth) return fbAuth.signOut();
     },
     async emailLogin(email, pass) {
-      const Store = getStore();
-      if (Store.Auth && typeof Store.Auth.signInWithEmail === 'function') return Store.Auth.signInWithEmail(email, pass);
+      const st = getStore();
+      if (st.Auth && typeof st.Auth.signInWithEmail === 'function') return st.Auth.signInWithEmail(email, pass);
       const fbAuth = getCompatAuth();
       if (fbAuth) return fbAuth.signInWithEmailAndPassword(email, pass);
-      if (Store.Auth && typeof Store.Auth.signIn === 'function') return Store.Auth.signIn({ email, mode: 'login' });
+      if (st.Auth && typeof st.Auth.signIn === 'function') return st.Auth.signIn({ email, mode: 'login' });
       throw new Error('Email sign-in is not configured.');
     },
     async emailSignup(name, email, pass) {
-      const Store = getStore();
-      if (Store.Auth && typeof Store.Auth.signUpWithEmail === 'function') return Store.Auth.signUpWithEmail(email, pass, name);
+      const st = getStore();
+      if (st.Auth && typeof st.Auth.signUpWithEmail === 'function') return st.Auth.signUpWithEmail(email, pass, name);
       const fbAuth = getCompatAuth();
       if (fbAuth) {
         const cred = await fbAuth.createUserWithEmailAndPassword(email, pass);
@@ -85,12 +145,12 @@
         }
         return cred;
       }
-      if (Store.Auth && typeof Store.Auth.signIn === 'function') return Store.Auth.signIn({ name, email, mode: 'signup' });
+      if (st.Auth && typeof st.Auth.signIn === 'function') return st.Auth.signIn({ name, email, mode: 'signup' });
       throw new Error('Sign up is not configured.');
     },
     async resetPassword(email) {
-      const Store = getStore();
-      if (Store.Auth && typeof Store.Auth.resetPassword === 'function') return Store.Auth.resetPassword(email);
+      const st = getStore();
+      if (st.Auth && typeof st.Auth.resetPassword === 'function') return st.Auth.resetPassword(email);
       const fbAuth = getCompatAuth();
       if (fbAuth) return fbAuth.sendPasswordResetEmail(email);
       throw new Error('Password reset is not configured.');
@@ -183,7 +243,8 @@
             await authActions.emailSignup(name, email, pass);
           } else {
             await authActions.resetPassword(email);
-            if (msgEl) msgEl.textContent = 'Password reset link sent to ' + email + '. Check your inbox and spam folder.';
+            if (msgEl)
+              msgEl.textContent = 'Password reset link sent to ' + email + '. Check your inbox and spam folder.';
           }
         } catch (err) {
           if (gErr) gErr.textContent = (err && err.message) || 'Authentication failed. Please try again.';
@@ -196,54 +257,39 @@
 
   let refreshCatalogView = null;
 
-  const isLiveProduct = (p) => {
-    if (!p || typeof p !== 'object') return false;
-    if (p.deleted === true || p.active === false) return false;
-    const st = String(p.status || '').toLowerCase();
-    if (st === 'draft' || st === 'archived' || st === 'inactive' || st === 'hidden') return false;
-    return true;
-  };
-
   const getProductsSafe = () => {
-    const Store = getStore();
-    const raw = typeof Store.products === 'function' ? Store.products() : Array.isArray(Store.products) ? Store.products : [];
-    if (!Array.isArray(raw)) return [];
-    return raw.filter(isLiveProduct);
+    const st = getStore();
+    return typeof st.products === 'function' ? st.products() : [];
   };
-
   const getCategoriesSafe = () => {
-    const Store = getStore();
-    if (typeof Store.categories === 'function') {
-      const c = Store.categories();
-      if (Array.isArray(c) && c.length) return c;
-    }
-    return ['Cosmetics', 'Garments', 'Footwear'];
+    const st = getStore();
+    return typeof st.categories === 'function' ? st.categories() : ['Cosmetics', 'Garments', 'Footwear'];
   };
-
   const getSettingsSafe = () => {
-    const Store = getStore();
-    return typeof Store.settings === 'function' ? Store.settings() : { freeShipAbove: 999, returnDays: 7 };
+    const st = getStore();
+    return typeof st.settings === 'function' ? st.settings() : { freeShipAbove: 999, returnDays: 7 };
   };
-
   const getTotalsSafe = (m) => {
-    const Store = getStore();
-    return typeof Store.totals === 'function' ? Store.totals(m) : { subtotal: 0, shipping: 0, codFee: 0, total: 0, count: 0, freeLeft: 999 };
+    const st = getStore();
+    return typeof st.totals === 'function'
+      ? st.totals(m)
+      : { subtotal: 0, shipping: 0, codFee: 0, total: 0, count: 0, freeLeft: 999 };
   };
 
   const routes = {
     home() {
       const renderHome = () => {
         const all = getProductsSafe();
-        const feat = all.filter((p) => Boolean(p.featured)).slice(0, 4);
+        const feat = all.filter((p) => p && p.featured).slice(0, 4);
         const list = feat.length ? feat : all.slice(0, 4);
         const featEl = $('#featured');
         if (featEl) {
           featEl.innerHTML = list.length
-            ? list.map((p) => card(p)).join('')
+            ? list.map(card).join('')
             : '<div class="empty" style="grid-column:1/-1">Products are on their way. Please check back soon.</div>';
         }
         $$('[data-count]').forEach((el) => {
-          const n = all.filter((p) => p.category === el.dataset.count).length;
+          const n = all.filter((p) => p && p.category === el.dataset.count).length;
           el.textContent = n + ' ' + (n === 1 ? 'product' : 'products');
         });
       };
@@ -276,7 +322,7 @@
             .map(
               (c) =>
                 `<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${st.cat === c}">${esc(c)}${
-                  c === 'All' ? '' : ' (' + all.filter((p) => p.category === c).length + ')'
+                  c === 'All' ? '' : ' (' + all.filter((p) => p && p.category === c).length + ')'
                 }</button>`
             )
             .join('');
@@ -284,6 +330,7 @@
         const q = st.q.toLowerCase().trim();
         let list = all.filter(
           (p) =>
+            p &&
             (st.cat === 'All' || p.category === st.cat) &&
             (!st.stock || Number(p.stock) > 0) &&
             (!q || [p.title, p.category, p.sku, p.desc].filter(Boolean).join(' ').toLowerCase().includes(q))
@@ -291,18 +338,12 @@
         const by = {
           'price-asc': (a, b) => Number(a.price) - Number(b.price),
           'price-desc': (a, b) => Number(b.price) - Number(a.price),
-          discount: (a, b) => pct(b) - pct(a),
-          featured: (a, b) => {
-            const ao = Number(a.sortOrder ?? a.order ?? 9999);
-            const bo = Number(b.sortOrder ?? b.order ?? 9999);
-            if (ao !== bo) return ao - bo;
-            return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
-          }
+          discount: (a, b) => pct(b) - pct(a)
         };
         if (by[st.sort]) list = list.slice().sort(by[st.sort]);
         if (gridEl) {
           gridEl.innerHTML = list.length
-            ? list.map((p) => card(p)).join('')
+            ? list.map(card).join('')
             : `<div class="empty" style="grid-column:1/-1"><h3>No products found</h3><p class="muted">Try another category or clear your search.</p><button class="btn ghost sm" data-reset type="button">Show all products</button></div>`;
         }
         if (titleEl) titleEl.textContent = st.cat === 'All' ? 'All products' : st.cat;
@@ -370,14 +411,8 @@
 
     product() {
       const renderProduct = () => {
-        const Store = getStore();
-        const pid = qs.get('id') || '';
-        let p = typeof Store.product === 'function' ? Store.product(pid) : null;
-        if (!p && pid) {
-          p = getProductsSafe().find((item) => String(item.id) === String(pid) || String(item.sku) === String(pid)) || null;
-        }
-        if (p && !isLiveProduct(p)) p = null;
-
+        const stObj = getStore();
+        const p = typeof stObj.product === 'function' ? stObj.product(qs.get('id') || '') : null;
         const box = $('#pdp');
         if (!box) return;
         if (!p) {
@@ -510,11 +545,11 @@
         const relGrid = $('#relGrid');
         if (rel.length && relWrap && relGrid) {
           relWrap.hidden = false;
-          relGrid.innerHTML = rel.map((item) => card(item)).join('');
+          relGrid.innerHTML = rel.map(card).join('');
         }
 
-        if (Store.Admin && typeof Store.Admin.isAuthed === 'function') {
-          Store.Admin.isAuthed()
+        if (stObj.Admin && typeof stObj.Admin.isAuthed === 'function') {
+          stObj.Admin.isAuthed()
             .then((ok) => {
               if (ok && $('#pdp h1') && !$('#editProdBtn')) {
                 $('#pdp h1').insertAdjacentHTML(
@@ -550,9 +585,11 @@
         let act = 'add';
         const buyForm = $('#buyForm');
         if (buyForm) {
-          $$('#buyForm [data-act]').forEach((b) => b.addEventListener('click', () => {
-            act = b.dataset.act;
-          }));
+          $$('#buyForm [data-act]').forEach((b) =>
+            b.addEventListener('click', () => {
+              act = b.dataset.act;
+            })
+          );
           buyForm.addEventListener('submit', (e) => {
             e.preventDefault();
             if (err) err.textContent = '';
@@ -568,9 +605,10 @@
               return;
             }
             const curStore = getStore();
-            const r = curStore.cart && typeof curStore.cart.add === 'function'
-              ? curStore.cart.add(p.id, Math.max(1, Number(qty && qty.value) || 1), size, color)
-              : { ok: false, msg: 'Bag unavailable.' };
+            const r =
+              curStore.cart && typeof curStore.cart.add === 'function'
+                ? curStore.cart.add(p.id, Math.max(1, Number(qty && qty.value) || 1), size, color)
+                : { ok: false, msg: 'Bag unavailable.' };
             if (!r.ok) {
               if (err) err.textContent = r.msg;
               return;
@@ -588,8 +626,8 @@
       const box = $('#cartBody');
       if (!box) return;
       const getLines = () => {
-        const Store = getStore();
-        return Store.cart && typeof Store.cart.lines === 'function' ? Store.cart.lines() : [];
+        const st = getStore();
+        return st.cart && typeof st.cart.lines === 'function' ? st.cart.lines() : [];
       };
       const render = () => {
         const lines = getLines();
@@ -599,7 +637,7 @@
             '<div class="empty" style="margin:40px 0"><h2>Your bag is empty</h2><p class="muted">Add something you like and it will wait for you here.</p><a class="btn" href="/shop">Start shopping</a></div>';
           return;
         }
-        const t = getTotalsSafe('ONLINE');
+        const t = getTotalsSafe();
         const freeShip = Number(s.freeShipAbove) || 999;
         const pctBar = Math.min(100, Math.round((t.subtotal / freeShip) * 100));
         box.innerHTML = `<div class="two"><div class="panel">${lines
@@ -641,15 +679,15 @@
             <a class="btn gold block" href="/checkout">Proceed to checkout</a></aside></div>`;
       };
       box.addEventListener('click', (e) => {
-        const Store = getStore();
+        const st = getStore();
         const rm = e.target.closest('[data-rm]');
-        if (rm && Store.cart && typeof Store.cart.remove === 'function') {
-          Store.cart.remove(rm.dataset.rm);
+        if (rm && st.cart && typeof st.cart.remove === 'function') {
+          st.cart.remove(rm.dataset.rm);
           render();
           return;
         }
         const q = e.target.closest('[data-k]');
-        if (q && Store.cart && typeof Store.cart.setQty === 'function') {
+        if (q && st.cart && typeof st.cart.setQty === 'function') {
           const l = getLines().find((x) => x.key === q.dataset.k);
           if (!l) {
             render();
@@ -657,7 +695,7 @@
           }
           const n = l.qty + Number(q.dataset.d);
           if (n > l.product.stock) toast('Only ' + l.product.stock + ' in stock');
-          else Store.cart.setQty(l.key, n);
+          else st.cart.setQty(l.key, n);
           render();
         }
       });
@@ -667,11 +705,10 @@
     checkout() {
       let done = false;
       const getLines = () => {
-        const Store = getStore();
-        return Store.cart && typeof Store.cart.lines === 'function' ? Store.cart.lines() : [];
+        const st = getStore();
+        return st.cart && typeof st.cart.lines === 'function' ? st.cart.lines() : [];
       };
       const render = () => {
-        const Store = getStore();
         const root = $('#checkoutBody');
         if (!root) return;
         const s = getSettingsSafe();
@@ -688,7 +725,8 @@
             '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="/pages/contact">Contact support</a></div>';
           return;
         }
-        const user = Store.Auth && typeof Store.Auth.user === 'function' ? Store.Auth.user() : null;
+        const stObj = getStore();
+        const user = stObj.Auth && typeof stObj.Auth.user === 'function' ? stObj.Auth.user() : null;
         if (!user) {
           root.innerHTML = signInPanel(
             'Sign in to place your order',
@@ -750,7 +788,11 @@
                     }Pay when your order arrives.</span></span></label>`
                   : ''
               }
-              ${!online ? '<p class="small muted" style="margin:0">Online payment is not enabled yet. Cash on delivery is available.</p>' : ''}
+              ${
+                !online
+                  ? '<p class="small muted" style="margin:0">Online payment is not enabled yet. Cash on delivery is available.</p>'
+                  : ''
+              }
             </div>
           </div>
           <aside class="panel sum"><h2>Your order</h2><div id="sumBody"></div>
@@ -837,9 +879,9 @@
           pinEl.addEventListener('input', async (e) => {
             if (!/^[1-9]\d{5}$/.test(e.target.value)) return;
             try {
-              const [d] = await fetch('https://api.postalpincode.in/pincode/' + encodeURIComponent(e.target.value)).then(
-                (r) => r.json()
-              );
+              const [d] = await fetch(
+                'https://api.postalpincode.in/pincode/' + encodeURIComponent(e.target.value)
+              ).then((r) => r.json());
               const po = d && d.Status === 'Success' && d.PostOffice && d.PostOffice[0];
               if (po) {
                 form.city.value = po.District || '';
@@ -879,7 +921,9 @@
                 body: JSON.stringify(body)
               });
             } catch (_) {
-              throw new Error('Cannot reach payment server (' + workerBase + path + '). Check Worker deployment or CORS.');
+              throw new Error(
+                'Cannot reach payment server (' + workerBase + path + '). Check Worker deployment or CORS.'
+              );
             }
 
             const rawText = await res.text();
@@ -1001,7 +1045,8 @@
           if (!f.mobile) return setFieldError('mobile', 'Please enter your mobile number.');
           if (!/^[6-9]\d{9}$/.test(f.mobile)) return setFieldError('mobile', 'Enter a valid 10-digit mobile number.');
           if (!f.email || !/^\S+@\S+\.\S+$/.test(f.email)) return setFieldError('email', 'Enter a valid email address.');
-          if (!f.pincode || !/^[1-9]\d{5}$/.test(f.pincode)) return setFieldError('pincode', 'Enter a valid 6-digit pincode.');
+          if (!f.pincode || !/^[1-9]\d{5}$/.test(f.pincode))
+            return setFieldError('pincode', 'Enter a valid 6-digit pincode.');
           if (!f.city) return setFieldError('city', 'Please enter your city or district.');
           if (!f.state) return setFieldError('state', 'Please select your state.');
           if (!f.house) return setFieldError('house', 'Please enter house, flat or building.');
@@ -1075,8 +1120,8 @@
       const root = $('#accountBody');
       if (!root) return;
       const render = async () => {
-        const Store = getStore();
-        const u = Store.Auth && typeof Store.Auth.user === 'function' ? Store.Auth.user() : null;
+        const stObj = getStore();
+        const u = stObj.Auth && typeof stObj.Auth.user === 'function' ? stObj.Auth.user() : null;
         if (!u) {
           root.innerHTML = signInPanel(
             'Sign in to your account',
@@ -1088,7 +1133,7 @@
         root.innerHTML = '<p class="muted">Loading your orders…</p>';
         let list = [];
         try {
-          if (typeof Store.listMyOrders === 'function') list = await Store.listMyOrders();
+          if (typeof stObj.listMyOrders === 'function') list = await stObj.listMyOrders();
         } catch (e) {
           console.error(e);
         }
@@ -1159,8 +1204,8 @@
         }
         out.innerHTML = '<p class="muted">Looking up your order…</p>';
         try {
-          const Store = getStore();
-          const o = typeof Store.track === 'function' ? await Store.track(oid, mob) : null;
+          const stObj = getStore();
+          const o = typeof stObj.track === 'function' ? await stObj.track(oid, mob) : null;
           out.innerHTML = o
             ? `<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Order ${esc(
                 o.id
@@ -1208,9 +1253,9 @@
         const b = f.querySelector('button[type="submit"]') || f.querySelector('button');
         if (b) b.disabled = true;
         try {
-          const Store = getStore();
-          if (typeof Store.sendMessage !== 'function') throw new Error('Unavailable');
-          await Store.sendMessage(d);
+          const stObj = getStore();
+          if (typeof stObj.sendMessage !== 'function') throw new Error('Unavailable');
+          await stObj.sendMessage(d);
           f.reset();
           msg.className = 'notice';
           msg.style.background = 'var(--ok-bg)';
@@ -1231,8 +1276,8 @@
     if (typeof refreshCatalogView === 'function') refreshCatalogView();
   });
 
-  const StoreAtBoot = getStore();
-  const initFn = typeof StoreAtBoot.init === 'function' ? StoreAtBoot.init : () => Promise.resolve();
+  const stInit = getStore();
+  const initFn = typeof stInit.init === 'function' ? stInit.init : () => Promise.resolve();
   initFn()
     .then(() => {
       if (typeof UI_OBJ.applySettings === 'function') UI_OBJ.applySettings(getSettingsSafe());
