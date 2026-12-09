@@ -82,18 +82,142 @@ const Store = (() => {
     });
   }
 
-  /* ---------- lazy auth loader (avoids 93KB auth iframe on home/shop) ---------- */
+  /* ---------- Firebase loading ----------
+     Public pages (home, shop, product, guides) read products and settings over plain HTTPS,
+     so they never open the long-lived Firestore "Listen" channel and never download the
+     Firestore SDK. The SDK loads only when a page reads or writes private data. */
+  const FB_BASE = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  let appReady = null;
+  let dbReady = null;
+
+  function loadApp() {
+    if (!appReady) {
+      appReady = loadScript(FB_BASE + 'firebase-app-compat.js')
+        .then(() => {
+          if (!window.firebase.apps.length) window.firebase.initializeApp(CONFIG.FIREBASE);
+        })
+        .catch((e) => {
+          appReady = null;
+          throw e;
+        });
+    }
+    return appReady;
+  }
+
+  function ensureDb() {
+    if (MODE === 'local') return init();
+    if (fb && fb.db) return Promise.resolve();
+    if (!dbReady) {
+      dbReady = (async () => {
+        await loadApp();
+        await loadScript(FB_BASE + 'firebase-firestore-compat.js');
+        const db = firebase.firestore();
+        try {
+          db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
+        } catch (_) {}
+        try {
+          db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        } catch (_) {}
+        if (!fb) fb = { db, auth: null, user: null, _listenerAttached: false };
+        else fb.db = db;
+      })().catch((e) => {
+        dbReady = null;
+        throw e;
+      });
+    }
+    return dbReady;
+  }
+
+  /* ---------- plain HTTPS reads (public pages) ---------- */
+  const fsBase = () =>
+    'https://firestore.googleapis.com/v1/projects/' +
+    encodeURIComponent(CONFIG.FIREBASE.projectId) +
+    '/databases/(default)/documents';
+
+  const decodeValue = (v) => {
+    if (!v || typeof v !== 'object') return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return Number(v.doubleValue);
+    if ('booleanValue' in v) return !!v.booleanValue;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('arrayValue' in v) return ((v.arrayValue && v.arrayValue.values) || []).map(decodeValue);
+    if ('mapValue' in v) return decodeFields((v.mapValue && v.mapValue.fields) || {});
+    return null;
+  };
+  const decodeFields = (f) => {
+    const o = {};
+    for (const k of Object.keys(f || {})) o[k] = decodeValue(f[k]);
+    return o;
+  };
+
+  async function fetchActiveProducts() {
+    const body = {
+      structuredQuery: {
+        from: [{ collectionId: 'products' }],
+        where: { fieldFilter: { field: { fieldPath: 'active' }, op: 'EQUAL', value: { booleanValue: true } } }
+      }
+    };
+    const r = await fetch(fsBase() + ':runQuery', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error('Products request failed: ' + r.status);
+    const rows = await r.json();
+    return rows
+      .filter((row) => row && row.document)
+      .map((row) => ({ id: row.document.name.split('/').pop(), ...decodeFields(row.document.fields) }))
+      .filter(isLiveDoc);
+  }
+
+  async function fetchSettings() {
+    const r = await fetch(fsBase() + '/settings/main');
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('Settings request failed: ' + r.status);
+    return decodeFields((await r.json()).fields);
+  }
+
+  async function syncRemote() {
+    if (MODE !== 'firebase') return;
+    if (syncInFlight) return syncInFlight;
+    syncInFlight = (async () => {
+      try {
+        const [items, settings] = await withTimeout(
+          Promise.all([fetchActiveProducts(), fetchSettings()]),
+          8000,
+          'Catalogue sync'
+        );
+        if (items.length > 0) cache.products = items;
+        else if (!hasSeed) cache.products = [];
+        if (settings) cache.settings = { ...clone(BASE_SETTINGS), ...settings };
+        window.dispatchEvent(new Event('store:updated'));
+      } catch (e) {
+        console.warn('Catalogue sync skipped:', e && e.message);
+      } finally {
+        syncInFlight = null;
+      }
+    })();
+    return syncInFlight;
+  }
+
+  /* ---------- lazy auth loader (avoids the auth SDK on home/shop) ---------- */
   async function ensureAuth() {
     if (MODE === 'local') return;
     await init();
     if (authReady) return authReady;
     authReady = (async () => {
-      const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
-      await loadScript(base + 'firebase-auth-compat.js');
+      await loadApp();
+      await loadScript(FB_BASE + 'firebase-auth-compat.js');
+      if (!fb) fb = { db: null, auth: null, user: null, _listenerAttached: false };
       fb.auth = firebase.auth();
-      fb.user = await new Promise((res) => {
-        const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); });
-      });
+      fb.user = await withTimeout(
+        new Promise((res) => {
+          const off = fb.auth.onAuthStateChanged((u) => { off(); res(u); });
+        }),
+        8000,
+        'Auth'
+      ).catch(() => fb.auth.currentUser || null);
       attachAuthListener();
     })();
     return authReady;
@@ -109,26 +233,14 @@ const Store = (() => {
         cache.settings = { ...clone(BASE_SETTINGS), ...ldb.settings };
         return;
       }
-      const v = '10.12.2', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
       const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
-      const needsAuthNow = ['account', 'cart', 'checkout', 'admin'].includes(page) || /account|cart|checkout|admin/i.test(location.pathname);
-
-      await loadScript(base + 'firebase-app-compat.js');
-      if (!firebase.apps.length) firebase.initializeApp(CONFIG.FIREBASE);
-      await loadScript(base + 'firebase-firestore-compat.js');
-      if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
-
-      const db = firebase.firestore();
-      try {
-        db.settings({
-          experimentalAutoDetectLongPolling: true,
-          merge: true
-        });
-      } catch (_) {}
-      try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (_) {}
-      fb = { db, auth: null, user: null, _listenerAttached: false };
+      const isHome = page === 'home' || location.pathname === '/' || location.pathname === '/index.html';
+      const needsAuthNow =
+        ['account', 'cart', 'checkout', 'admin'].includes(page) || /account|cart|checkout|admin/i.test(location.pathname);
 
       if (needsAuthNow) {
+        await ensureDb();
+        await loadScript(FB_BASE + 'firebase-auth-compat.js');
         fb.auth = firebase.auth();
         authReady = (async () => {
           fb.user = await new Promise((res) => {
@@ -139,27 +251,12 @@ const Store = (() => {
         await withTimeout(authReady, 8000, 'Auth').catch((e) => console.warn(e));
       }
 
-      const syncRemote = async () => {
-        try {
-          if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
-          const [ps, ss] = await Promise.all([
-            fb.db.collection('products').where('active', '==', true).get(),
-            fb.db.collection('settings').doc('main').get()
-          ]);
-          cache.products = !ps.empty
-            ? ps.docs.map((d) => ({ id: d.id, ...d.data() }))
-            : [];
-          if (ss.exists) {
-            cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
-          }
-          window.dispatchEvent(new Event('store:updated'));
-        } catch (e) {
-          console.error('Firestore sync error:', e);
-          window.dispatchEvent(new Event('store:updated'));
-        }
-      };
-
-      await withTimeout(syncRemote(), 12000, 'Firestore').catch((e) => { console.error('Firestore init:', e); window.dispatchEvent(new Event('store:updated')); });
+      if (isHome && hasSeed) {
+        if (document.readyState === 'complete') syncRemote();
+        else window.addEventListener('load', () => syncRemote(), { once: true });
+      } else {
+        await syncRemote();
+      }
     })();
     return ready;
   }
@@ -304,12 +401,14 @@ const Store = (() => {
   async function listMyOrders() {
     await ensureAuth(); const u = Auth.user(); if (!u) return [];
     if (MODE === 'local') return ldb.orders.filter((o) => o.uid === u.uid);
+    await ensureDb();
     const s = await fb.db.collection('orders').where('uid', '==', u.uid).get();
     return s.docs.map((d) => d.data()).sort((a, b) => (a.date < b.date ? 1 : -1));
   }
 
   /* ---------- orders (customer side) ---------- */
   async function placeOrder(address, paymentMode, paymentRef) {
+    await ensureDb();
     await ensureAuth();
     const s = settings(), lines = cart.lines(), user = Auth.user();
     if (!user) throw new Error('Please sign in to place your order.');
@@ -401,7 +500,7 @@ const Store = (() => {
   }
 
   async function track(orderId, mobile) {
-    await init();
+    await ensureDb();
     const id = orderId.trim().toUpperCase(), mh = await sha256(String(mobile).trim());
     if (MODE === 'local') {
       const o = ldb.orders.find((x) => x.id.toUpperCase() === id && x.mobileHash === mh);
@@ -416,7 +515,7 @@ const Store = (() => {
   }
 
   async function sendMessage(m) {
-    await init();
+    await ensureDb();
     const doc = { name: m.name, email: m.email, phone: m.phone || '', orderId: m.orderId || '', message: m.message, date: new Date().toISOString(), read: false };
     if (MODE === 'local') { doc.id = 'MSG' + Date.now(); ldb.messages.unshift(doc); localSave(); }
     else await fb.db.collection('messages').add(doc);
@@ -444,12 +543,12 @@ const Store = (() => {
       return sessionStorage.getItem(SKEY) === '1';
     },
     async allProducts() {
-      await init();
+      await ensureDb();
       if (MODE === 'local') return ldb.products;
       const s = await fb.db.collection('products').get(); cache.products = s.docs.map((d) => ({ id: d.id, ...d.data() })); return cache.products;
     },
     async saveProduct(p) {
-      await init();
+      await ensureDb();
       p.id = p.id || 'LM-' + Date.now().toString(36).toUpperCase();
       p.images = (p.images || []).slice(0, 4); p.createdAt ||= new Date().toISOString();
       if (MODE === 'local') {
@@ -463,22 +562,22 @@ const Store = (() => {
       return p;
     },
     async deleteProduct(id) {
-      await init();
+      await ensureDb();
       if (MODE === 'local') { ldb.products = ldb.products.filter((p) => p.id !== id); cache.products = ldb.products; localSave(); }
       else { await fb.db.collection('products').doc(id).delete(); cache.products = cache.products.filter((p) => p.id !== id); }
     },
     async saveSettings(s) {
-      await init(); cache.settings = { ...cache.settings, ...s };
+      await ensureDb(); cache.settings = { ...cache.settings, ...s };
       if (MODE === 'local') { ldb.settings = cache.settings; localSave(); }
       else await fb.db.collection('settings').doc('main').set(clean(cache.settings));
     },
     async listOrders() {
-      await init();
+      await ensureDb();
       if (MODE === 'local') return ldb.orders;
       const s = await fb.db.collection('orders').orderBy('date', 'desc').limit(1000).get(); return s.docs.map((d) => d.data());
     },
     async updateOrder(order, patch, extraNote) {
-      await init();
+      await ensureDb();
       const o = clone(order);
       o.timeline = [...(o.timeline || [])];
       if (patch.status && patch.status !== o.status) {
@@ -505,7 +604,7 @@ const Store = (() => {
       return o;
     },
     async listMessages() {
-      await init();
+      await ensureDb();
       if (MODE === 'local') return ldb.messages;
       const s = await fb.db.collection('messages').orderBy('date', 'desc').limit(300).get();
       return s.docs.map((d) => ({ ...d.data(), id: d.id }));
