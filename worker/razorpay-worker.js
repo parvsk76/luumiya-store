@@ -11,8 +11,26 @@
 const DEFAULT_ORIGINS = [
   'https://luumiya.com',
   'https://www.luumiya.com',
+  'https://studio.luumiya.com',
+  'https://finance.luumiya.com',
   'https://parvsk76.github.io'
 ];
+
+function timingSafeEqualHex(a, b) {
+  const s1 = String(a || '').trim().toLowerCase();
+  const s2 = String(b || '').trim().toLowerCase();
+  if (!s1 || s1.length !== s2.length || !/^[0-9a-f]+$/.test(s1)) return false;
+  let diff = 0;
+  for (let i = 0; i < s1.length; i++) {
+    diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function fetchWithTimeout(resource, options = {}, timeoutMs = 8000) {
+  const signal = AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined;
+  return fetch(resource, { ...options, signal });
+}
 
 function mapBlueDartScan(code, desc) {
   const c = String(code || '').toUpperCase().trim();
@@ -33,13 +51,17 @@ async function fetchBlueDartSingle(awb, env) {
   // 1. Official Blue Dart Tracking API (if credentials are configured in Worker secrets)
   if (env.BLUEDART_LOGIN_ID && env.BLUEDART_LICENCE_KEY) {
     try {
-      const apiUrl = `https://api.bluedart.com/servlet/RoutingServlet?handler=tnt&action=custawbquery&loginid=${encodeURIComponent(env.BLUEDART_LOGIN_ID)}&awb=awb&numbers=${encodeURIComponent(cleanAwb)}&format=xml&lickey=${encodeURIComponent(env.BLUEDART_LICENCE_KEY)}&verno=1.3&scan=1`;
-      const r = await fetch(apiUrl);
+      const apiUrl =
+        `https://api.bluedart.com/servlet/RoutingServlet?handler=tnt&action=custawbquery` +
+        `&loginid=${encodeURIComponent(env.BLUEDART_LOGIN_ID)}` +
+        `&awb=awb&numbers=${encodeURIComponent(cleanAwb)}` +
+        `&format=xml&lickey=${encodeURIComponent(env.BLUEDART_LICENCE_KEY)}&verno=1.3&scan=1`;
+      const r = await fetchWithTimeout(apiUrl, {}, 8000);
       const xml = await r.text();
-      const statusType = (xml.match(/<StatusType>(.*?)<\/StatusType>/i) || [])[1] || '';
-      const statusDesc = (xml.match(/<Status>(.*?)<\/Status>/i) || [])[1] || '';
-      const scanLoc = (xml.match(/<ScannedLocation>(.*?)<\/ScannedLocation>/i) || [])[1] || '';
-      const scanDate = (xml.match(/<ScanDate>(.*?)<\/ScanDate>/i) || [])[1] || '';
+      const statusType = ((xml.match(/<StatusType>([\s\S]*?)<\/StatusType>/i) || [])[1] || '').trim();
+      const statusDesc = ((xml.match(/<Status>([\s\S]*?)<\/Status>/i) || [])[1] || '').trim();
+      const scanLoc = ((xml.match(/<ScannedLocation>([\s\S]*?)<\/ScannedLocation>/i) || [])[1] || '').trim();
+      const scanDate = ((xml.match(/<ScanDate>([\s\S]*?)<\/ScanDate>/i) || [])[1] || '').trim();
       const mapped = mapBlueDartScan(statusType, statusDesc);
       if (mapped || statusDesc) {
         return {
@@ -52,9 +74,11 @@ async function fetchBlueDartSingle(awb, env) {
 
   // 2. Fallback public Blue Dart tracking lookup (when AWB is booked & picked up)
   try {
-    const pub = await fetch(`https://www.bluedart.com/trackdartresultthirdparty?trackFor=0&trackNo=${encodeURIComponent(cleanAwb)}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0' }
-    });
+    const pub = await fetchWithTimeout(
+      `https://www.bluedart.com/trackdartresultthirdparty?trackFor=0&trackNo=${encodeURIComponent(cleanAwb)}`,
+      { headers: { 'User-Agent': 'Mozilla/5.0' } },
+      8000
+    );
     const html = await pub.text();
     if (/Shipment Delivered/i.test(html)) return { status: 'Delivered', scanNote: 'Shipment Delivered (Blue Dart)' };
     if (/Returned to Origin|RTO/i.test(html)) return { status: 'Returned', scanNote: 'Returned to Origin (Blue Dart)' };
@@ -81,6 +105,7 @@ export default {
       'Access-Control-Allow-Headers': 'Content-Type',
       'Vary': 'Origin'
     };
+
     const json = (obj, status = 200) =>
       new Response(JSON.stringify(obj), {
         status,
@@ -102,13 +127,17 @@ export default {
       return json({ error: 'Bad JSON' }, 400);
     }
 
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return json({ error: 'Invalid request payload' }, 400);
+    }
+
     if (url.pathname === '/bluedart-track') {
       const awbs = Array.isArray(body.awbs) ? body.awbs.slice(0, 50) : [];
       const results = {};
       await Promise.all(
         awbs.map(async (awb) => {
           const info = await fetchBlueDartSingle(awb, env);
-          if (info) results[awb] = info;
+          if (info) results[String(awb)] = info;
         })
       );
       return json({ ok: true, results });
@@ -124,20 +153,26 @@ export default {
         return json({ error: 'Invalid amount' }, 400);
       }
 
+      const rawReceipt = String(body.receipt || ('LM' + Date.now())).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || ('LM' + Date.now());
+
       let r;
       try {
-        r = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Basic ' + btoa(env.RAZORPAY_KEY_ID.trim() + ':' + env.RAZORPAY_KEY_SECRET.trim())
+        r = await fetchWithTimeout(
+          'https://api.razorpay.com/v1/orders',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Basic ' + btoa(env.RAZORPAY_KEY_ID.trim() + ':' + env.RAZORPAY_KEY_SECRET.trim())
+            },
+            body: JSON.stringify({
+              amount,
+              currency: 'INR',
+              receipt: rawReceipt
+            })
           },
-          body: JSON.stringify({
-            amount,
-            currency: 'INR',
-            receipt: String(body.receipt || 'LM' + Date.now()).slice(0, 40)
-          })
-        });
+          8000
+        );
       } catch (_) {
         return json({ error: 'Could not reach Razorpay orders API' }, 502);
       }
@@ -147,7 +182,7 @@ export default {
         d = await r.json();
       } catch (_) {}
 
-      if (!r.ok) {
+      if (!r.ok || !d || !d.id) {
         const rzMsg = (d && d.error && (d.error.description || d.error.reason || d.error.code)) || ('Razorpay HTTP ' + r.status);
         return json({ error: rzMsg }, 502);
       }
@@ -157,7 +192,9 @@ export default {
 
     if (url.pathname === '/verify') {
       const { razorpay_order_id: o, razorpay_payment_id: p, razorpay_signature: s } = body;
-      if (!o || !p || !s) return json({ ok: false, error: 'Missing payment verification fields' }, 400);
+      if (typeof o !== 'string' || typeof p !== 'string' || typeof s !== 'string' || !o.trim() || !p.trim() || !s.trim()) {
+        return json({ ok: false, error: 'Missing payment verification fields' }, 400);
+      }
       const key = await crypto.subtle.importKey(
         'raw',
         new TextEncoder().encode(env.RAZORPAY_KEY_SECRET.trim()),
@@ -165,9 +202,10 @@ export default {
         false,
         ['sign']
       );
-      const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(o + '|' + p));
+      const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(o.trim() + '|' + p.trim()));
       const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
-      return json({ ok: hex === s });
+      const ok = timingSafeEqualHex(hex, s);
+      return json({ ok });
     }
 
     return json({ error: 'Not found' }, 404);
