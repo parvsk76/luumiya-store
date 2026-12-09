@@ -16,7 +16,7 @@ const UI = (() => {
 
   /* Product image / fallback illustration */
   function art(p, idx = 0) {
-    if (p.images && p.images[idx]) return `<img src="${esc(p.images[idx])}" alt="${esc(p.title)}${idx ? ' (view ' + (idx + 1) + ')' : ''}" loading="lazy" decoding="async">`;
+    if (p.images && p.images[idx]) return `<img src="${esc(p.images[idx])}" width="800" height="1000" alt="${esc(p.title)}${idx ? ' (view ' + (idx + 1) + ')' : ''}" loading="lazy" decoding="async">`;
     const c = p.category, t = p.title || '';
     let bg = '#EBD9DE', body = '';
     if (c === 'Cosmetics') {
@@ -41,7 +41,7 @@ const UI = (() => {
 
   function card(p) {
     const out = p.stock < 1, off = pct(p);
-    return `<a class="pcard" href="product.html?id=${encodeURIComponent(p.id)}">
+    return `<a class="pcard" href="/product?id=${encodeURIComponent(p.id)}">
       <div class="img">${art(p)}${out ? '<span class="tag out">Sold out</span>' : (off >= 5 ? `<span class="tag">${off}% off</span>` : '')}</div>
       <div><span class="cat">${esc(p.category)}</span><h3>${esc(p.title)}</h3></div>
       <div class="price"><b>${INR(p.price)}</b>${p.mrp > p.price ? `<s>${INR(p.mrp)}</s>` : ''}</div>

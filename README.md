@@ -45,7 +45,7 @@ Customer **Google sign-in** ke bina order place nahi hota. Orders, products, mes
 ## Step 3 — `js/config.js` (single place for business details)
 `SELLER_GSTIN`, `SELLER_PHONE`, `SELLER_ADDRESS` (poora pata), `SUPPORT_EMAIL`, `GRIEVANCE_OFFICER`, `ADMIN_EMAIL`.
 Khali field ki line footer/policy se apne aap chhup jaati hai. Phone + poora pata dene se AdSense aur E-commerce Rules dono me trust badhta hai.
-Seller state West Bengal hai: same-state order me CGST+SGST, baaki states me IGST lagta hai.
+Seller state Haryana (Hansi) hai: same-state order me CGST+SGST, baaki states me IGST lagta hai.
 
 ## Step 4 — Apne products daalna
 `/admin/` → **Products**:

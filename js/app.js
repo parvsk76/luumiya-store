@@ -72,7 +72,7 @@
 
   const art = (p, idx = 0) =>
     p.images && p.images[idx]
-      ? `<img src="${esc(p.images[idx])}" alt="${esc(p.title)}" loading="lazy">`
+      ? `<img src="${esc(p.images[idx])}" width="800" height="1000" alt="${esc(p.title)}" loading="lazy">`
       : `<svg viewBox="0 0 300 300" role="img" aria-label="${esc(p.category)} illustration">
           <rect width="300" height="300" fill="#FAF7F2"/>
           <rect x="52" y="52" width="196" height="196" rx="30" fill="${TINT[p.category] || '#3B1D2A'}"/>

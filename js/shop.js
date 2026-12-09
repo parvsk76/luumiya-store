@@ -206,7 +206,7 @@
       refreshCatalogView = render;
       $('#q').value = st.q;
       document.addEventListener('click', (e) => {
-        const c = e.target.closest('[data-cat]'); if (c) { st.cat = c.dataset.cat; history.replaceState(null, '', st.cat === 'All' ? 'shop.html' : '?cat=' + st.cat); render(); }
+        const c = e.target.closest('[data-cat]'); if (c) { st.cat = c.dataset.cat; history.replaceState(null, '', st.cat === 'All' ? '/shop' : '?cat=' + st.cat); render(); }
         if (e.target.closest('[data-reset]')) { st.cat = 'All'; st.q = ''; $('#q').value = ''; render(); }
       });
       $('#q').addEventListener('input', (e) => { st.q = e.target.value; render(); });
@@ -219,7 +219,7 @@
       const renderProduct = () => {
         const p = Store.product(qs.get('id') || '');
         const box = $('#pdp');
-        if (!p) { box.innerHTML = '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; UI.setMeta('Product not found | LUUMIYA'); return; }
+        if (!p) { box.innerHTML = '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="/shop">Continue shopping</a></div>'; UI.setMeta('Product not found | LUUMIYA'); return; }
         const sizes = p.sizes || [], colors = p.colors || [], imgs = (p.images || []).filter(Boolean);
         const left = p.stock;
         const stockBadge = left < 1 ? '<span class="badge bad">Sold out</span>' : left <= 5 ? `<span class="badge warn">Only ${left} left</span>` : '<span class="badge ok">In stock</span>';
@@ -229,7 +229,7 @@
           <div class="gallery"><div class="main" id="mainImg">${art(p, 0)}</div>
             ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((s, i) => `<button type="button" data-i="${i}" aria-label="View photo ${i + 1}" aria-current="${i === 0}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}</div>
           <div>
-            <p class="crumbs"><a href="index.html">Home</a> / <a href="shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></p>
+            <p class="crumbs"><a href="/">Home</a> / <a href="/shop?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></p>
             <h1>${esc(p.title)}</h1>
             <div class="price"><b>${INR(p.price)}</b>${p.mrp > p.price ? `<s>${INR(p.mrp)}</s><span class="off">${pct(p)}% off</span>` : ''}</div>
             <p class="small muted">MRP inclusive of all taxes (GST ${p.gst}%). ${stockBadge}</p>
@@ -249,24 +249,24 @@
               ${p.maker ? `<tr><th>Manufacturer / marketer</th><td>${esc(p.maker)}</td></tr>` : ''}
               ${p.weight ? `<tr><th>Approx. shipping weight</th><td>${esc(p.weight)} g</td></tr>` : ''}</tbody></table></div></details>
             <details class="acc"><summary>Shipping and returns</summary><div><p>Orders are dispatched within 1-3 business days. Delivery usually takes 3-7 business days across India.</p>
-              <p>${p.returnable ? `You can return or exchange this item within ${retDays} days of delivery if it is unused, unwashed and has its original tags.` : 'For hygiene reasons this item cannot be returned once opened, unless it arrives damaged, defective or incorrect.'} Read the full <a href="pages/refund-policy.html">Refund and Returns Policy</a>.</p></div></details>
+              <p>${p.returnable ? `You can return or exchange this item within ${retDays} days of delivery if it is unused, unwashed and has its original tags.` : 'For hygiene reasons this item cannot be returned once opened, unless it arrives damaged, defective or incorrect.'} Read the full <a href="/pages/refund-policy">Refund and Returns Policy</a>.</p></div></details>
           </div>`;
         UI.setMeta(p.title + ' | LUUMIYA', p.desc.slice(0, 155));
         try { /* each product gets its own canonical URL so /product?id=... pages are not merged into one */
           const cu = ((window.CONFIG && CONFIG.SITE_URL) || 'https://luumiya.com') + '/product?id=' + encodeURIComponent(p.id);
-          const c = document.querySelector('link[rel="canonical"]'); if (c) c.href = cu;
+          let c = document.querySelector('link[rel="canonical"]'); if (!c) { c = document.createElement('link'); c.rel = 'canonical'; document.head.appendChild(c); } c.href = cu;
           const og = document.querySelector('meta[property="og:url"]'); if (og) og.content = cu;
         } catch (_) {}
         UI.jsonLd({
           '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.desc, sku: p.sku,
           brand: { '@type': 'Brand', name: 'LUUMIYA' },
           ...(imgs.length && !imgs[0].startsWith('data:') ? { image: imgs.map((x) => (x.startsWith('/') ? CONFIG.SITE_URL + x : x)) } : {}),
-          offers: { '@type': 'Offer', priceCurrency: 'INR', price: p.price, availability: left > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: CONFIG.SITE_URL + '/product.html?id=' + encodeURIComponent(p.id), itemCondition: 'https://schema.org/NewCondition' }
+          offers: { '@type': 'Offer', priceCurrency: 'INR', price: p.price, availability: left > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: CONFIG.SITE_URL + '/product?id=' + encodeURIComponent(p.id), itemCondition: 'https://schema.org/NewCondition' }
         });
         const rel = Store.products().filter((x) => x.id !== p.id && x.category === p.category).slice(0, 4);
         if (rel.length) { $('#related').hidden = false; $('#relGrid').innerHTML = rel.map(card).join(''); }
 
-        Store.Admin.isAuthed().then((ok) => { if (ok) $('#pdp h1').insertAdjacentHTML('afterend', `<p class="small"><a class="btn ghost sm" href="admin/index.html?edit=${encodeURIComponent(p.id)}">Edit this product</a></p>`); }).catch(() => {});
+        Store.Admin.isAuthed().then((ok) => { if (ok) $('#pdp h1').insertAdjacentHTML('afterend', `<p class="small"><a class="btn ghost sm" href="/admin/?edit=${encodeURIComponent(p.id)}">Edit this product</a></p>`); }).catch(() => {});
         const qty = $('#qty'), err = $('#buyErr');
         box.addEventListener('click', (e) => {
           const q = e.target.closest('[data-q]');
@@ -283,7 +283,7 @@
           if (colors.length && !color) return (err.textContent = 'Please choose a colour.');
           const r = Store.cart.add(p.id, Math.max(1, Number(qty.value) || 1), size, color);
           if (!r.ok) return (err.textContent = r.msg);
-          if (act === 'buy') location.href = 'checkout.html'; else toast('Added to your bag');
+          if (act === 'buy') location.href = '/checkout'; else toast('Added to your bag');
         });
       };
       refreshCatalogView = renderProduct;
@@ -294,11 +294,11 @@
       const box = $('#cartBody');
       const render = () => {
         const lines = Store.cart.lines(), s = Store.settings();
-        if (!lines.length) { box.innerHTML = `<div class="empty" style="margin:40px 0"><h2>Your bag is empty</h2><p class="muted">Add something you like and it will wait for you here.</p><a class="btn" href="shop.html">Start shopping</a></div>`; return; }
+        if (!lines.length) { box.innerHTML = `<div class="empty" style="margin:40px 0"><h2>Your bag is empty</h2><p class="muted">Add something you like and it will wait for you here.</p><a class="btn" href="/shop">Start shopping</a></div>`; return; }
         const t = Store.totals(), pctBar = Math.min(100, Math.round(t.subtotal / s.freeShipAbove * 100));
         box.innerHTML = `<div class="two"><div class="panel">${lines.map((l) => `
-          <div class="cart-line"><a class="t" href="product.html?id=${encodeURIComponent(l.id)}">${art(l.product)}</a>
-            <div><h3><a href="product.html?id=${encodeURIComponent(l.id)}" style="text-decoration:none;color:inherit">${esc(l.product.title)}</a></h3>
+          <div class="cart-line"><a class="t" href="/product?id=${encodeURIComponent(l.id)}">${art(l.product)}</a>
+            <div><h3><a href="/product?id=${encodeURIComponent(l.id)}" style="text-decoration:none;color:inherit">${esc(l.product.title)}</a></h3>
               <div class="meta">${[l.size && 'Size ' + l.size, l.color].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
               <div class="meta">${INR(l.product.price)} each</div>
               <button class="link-btn" data-rm="${esc(l.key)}" type="button">Remove</button></div>
@@ -310,7 +310,7 @@
             <div class="r"><dt>Shipping</dt><dd style="margin:0">${t.shipping ? INR(t.shipping) : 'Free'}</dd></div>
             <div class="r total"><dt>Total</dt><dd style="margin:0">${INR(t.total)}</dd></div></dl>
             <p class="small muted">All prices include GST. Sign in with Email or Google at checkout. Any cash on delivery fee is shown there.</p>
-            <a class="btn gold block" href="checkout.html">Proceed to checkout</a></aside></div>`;
+            <a class="btn gold block" href="/checkout">Proceed to checkout</a></aside></div>`;
       };
       box.addEventListener('click', (e) => {
         const rm = e.target.closest('[data-rm]'); if (rm) { Store.cart.remove(rm.dataset.rm); render(); }
@@ -330,9 +330,9 @@
         const root = $('#checkoutBody'), s = Store.settings();
         const online = !!(CONFIG.WORKER_URL && CONFIG.RAZORPAY_KEY_ID);
         let lines = Store.cart.lines();
-        if (!lines.length) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Nothing to check out</h2><p class="muted">Your bag is empty.</p><a class="btn" href="shop.html">Continue shopping</a></div>'; return; }
+        if (!lines.length) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Nothing to check out</h2><p class="muted">Your bag is empty.</p><a class="btn" href="/shop">Continue shopping</a></div>'; return; }
         const codOk = () => s.codEnabled && Store.totals('COD').subtotal <= Number(s.codMax || 1e9);
-        if (!online && !codOk()) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="pages/contact.html">Contact support</a></div>'; return; }
+        if (!online && !codOk()) { root.innerHTML = '<div class="empty" style="margin:40px 0"><h2>Checkout is unavailable right now</h2><p class="muted">No payment method is enabled for this order value. Please contact support.</p><a class="btn" href="/pages/contact">Contact support</a></div>'; return; }
         const user = Store.Auth.user();
         if (!user) { root.innerHTML = signInPanel('Sign in to place your order', 'Sign in with Email or Google so your orders, invoices and tracking stay linked to your account.'); bindSignIn(root); return; }
         const defMode = online ? 'ONLINE' : 'COD';
@@ -360,7 +360,7 @@
             </div>
           </div>
           <aside class="panel sum"><h2>Your order</h2><div id="sumBody"></div>
-            <label class="small" style="display:flex;gap:8px;margin:14px 0"><input type="checkbox" id="agree" style="width:auto;margin-top:4px"><span>I agree to the <a href="pages/terms.html" target="_blank" rel="noopener">Terms</a>, <a href="pages/privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="pages/refund-policy.html" target="_blank" rel="noopener">Refund Policy</a>.</span></label>
+            <label class="small" style="display:flex;gap:8px;margin:14px 0"><input type="checkbox" id="agree" style="width:auto;margin-top:4px"><span>I agree to the <a href="/pages/terms" target="_blank" rel="noopener">Terms</a>, <a href="/pages/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="/pages/refund-policy" target="_blank" rel="noopener">Refund Policy</a>.</span></label>
             ${ferrHtml('agree')}
             <button class="btn gold block" id="placeBtn" type="submit">Place order</button></aside></form>`;
 
@@ -605,7 +605,7 @@
               <p>Your order is confirmed. Save your order ID to track delivery.</p><div class="oid">${esc(o.id)}</div>
               <p class="muted">${o.paymentMode === 'COD' ? 'Please keep ' + INR(o.total) + ' ready for cash on delivery.' : 'Payment received: ' + INR(o.total) + ' (ref ' + esc(o.paymentRef) + ').'}</p>
               <p class="muted small">Track it anytime with this order ID and your mobile number.</p>
-              <div class="cta" style="justify-content:center;margin:20px 0 0"><a class="btn" href="track.html">Track order</a><a class="btn ghost" href="shop.html">Continue shopping</a></div></div>`;
+              <div class="cta" style="justify-content:center;margin:20px 0 0"><a class="btn" href="/track">Track order</a><a class="btn ghost" href="/shop">Continue shopping</a></div></div>`;
             done = true;
             window.scrollTo(0, 0);
           } catch (err) {
@@ -633,8 +633,8 @@
           <h2 style="margin-top:28px">Your orders</h2>
           ${list.length ? list.map((o) => `<div class="panel" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>${esc(o.id)}</b><div class="small muted">${new Date(o.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div></div><span class="badge ${o.status === 'Delivered' ? 'ok' : o.status === 'Cancelled' ? 'bad' : 'warn'}">${esc(o.status)}</span></div>
             <p class="small" style="margin:10px 0">${o.items.map((i) => esc(i.title) + (i.size || i.color ? ' (' + [i.size, i.color].filter(Boolean).map(esc).join(', ') + ')' : '') + ' × ' + i.qty).join('<br>')}</p>
-            ${o.awb ? `<p class="small"><b>${esc(o.courier)}</b> · ${esc(o.awb)}</p>` : ''}<p style="margin:0"><b>${INR(o.total)}</b> · <a href="track.html?id=${encodeURIComponent(o.id)}">Track order</a> · <a href="pages/contact.html?order=${encodeURIComponent(o.id)}">Need help?</a></p></div>`).join('')
-            : '<div class="empty"><h3>No orders yet</h3><p class="muted">Orders you place while signed in will show up here.</p><a class="btn" href="shop.html">Start shopping</a></div>'}`;
+            ${o.awb ? `<p class="small"><b>${esc(o.courier)}</b> · ${esc(o.awb)}</p>` : ''}<p style="margin:0"><b>${INR(o.total)}</b> · <a href="/track?id=${encodeURIComponent(o.id)}">Track order</a> · <a href="/pages/contact?order=${encodeURIComponent(o.id)}">Need help?</a></p></div>`).join('')
+            : '<div class="empty"><h3>No orders yet</h3><p class="muted">Orders you place while signed in will show up here.</p><a class="btn" href="/shop">Start shopping</a></div>'}`;
         root.querySelector('#out').addEventListener('click', () => Store.Auth.signOut());
       };
       render(); window.addEventListener('auth:change', render);

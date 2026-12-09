@@ -30,14 +30,19 @@ const Store = (() => {
       return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
     } catch (_) { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return 'x' + h; }
   }
+  const withTimeout = (p, ms, label) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error(label + ' timed out after ' + ms + 'ms')), ms);
+    Promise.resolve(p).then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
+  });
   const loadScript = (src) => {
     if (loadedScripts.has(src)) return Promise.resolve();
     return new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = src;
       s.async = false;
-      s.onload = () => { loadedScripts.add(src); res(); };
-      s.onerror = () => rej(new Error('Failed to load ' + src));
+      const to = setTimeout(() => rej(new Error('Timed out loading ' + src)), 15000);
+      s.onload = () => { clearTimeout(to); loadedScripts.add(src); res(); };
+      s.onerror = () => { clearTimeout(to); rej(new Error('Failed to load ' + src)); };
       document.head.appendChild(s);
     });
   };
@@ -120,6 +125,7 @@ const Store = (() => {
           merge: true
         });
       } catch (_) {}
+      try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (_) {}
       fb = { db, auth: null, user: null, _listenerAttached: false };
 
       if (needsAuthNow) {
@@ -130,7 +136,7 @@ const Store = (() => {
           });
           attachAuthListener();
         })();
-        await authReady;
+        await withTimeout(authReady, 8000, 'Auth').catch((e) => console.warn(e));
       }
 
       const syncRemote = async () => {
@@ -149,10 +155,11 @@ const Store = (() => {
           window.dispatchEvent(new Event('store:updated'));
         } catch (e) {
           console.error('Firestore sync error:', e);
+          window.dispatchEvent(new Event('store:updated'));
         }
       };
 
-      await syncRemote();
+      await withTimeout(syncRemote(), 12000, 'Firestore').catch((e) => { console.error('Firestore init:', e); window.dispatchEvent(new Event('store:updated')); });
     })();
     return ready;
   }
@@ -363,7 +370,7 @@ const Store = (() => {
     return order;
   }
 
-  // Live Blue Dart auto-refresh when customer opens track.html
+  // Live Blue Dart auto-refresh when customer opens /track
   async function liveBlueDartPull(doc) {
     if (!doc || !doc.awb || !CONFIG.WORKER_URL) return doc;
     if (['Delivered', 'Returned', 'Cancelled'].includes(doc.status)) return doc;
