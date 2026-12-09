@@ -321,3 +321,9 @@ details.acc ul{margin:0;padding-left:18px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{.site-header,.announce,.site-footer,.consent,.ad{display:none}}
+
+/* ---- CLS: reserve space for catalogue grids that fill in after load ---- */
+#featured { min-height: 540px; }
+@media (min-width: 900px) {
+  #featured { min-height: 380px; }
+}
