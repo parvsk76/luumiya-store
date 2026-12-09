@@ -3,8 +3,8 @@
   const UI_OBJ = window.UI || {};
   const getStore = () => window.Store || {};
 
-  const $ = UI_OBJ.$ || ((sel, root = document) => root.querySelector(sel));
-  const $$ = UI_OBJ.$$ || ((sel, root = document) => Array.from(root.querySelectorAll(sel)));
+  const $ = UI_OBJ.$ || ((sel, root = document) => (root || document).querySelector(sel));
+  const $$ = UI_OBJ.$$ || ((sel, root = document) => Array.from((root || document).querySelectorAll(sel)));
   const INR =
     UI_OBJ.INR ||
     ((n) =>
@@ -45,11 +45,10 @@
   const card =
     UI_OBJ.card ||
     ((p) => {
-      const id = esc(p && p.id);
       const title = esc((p && p.title) || 'Product');
       const cat = esc((p && p.category) || '');
       const off = pct(p);
-      return `<article class="card"><a href="/product?id=${encodeURIComponent(p && p.id)}"><div class="thumb">${art(
+      return `<article class="card"><a href="/product?id=${encodeURIComponent(p && p.id ? p.id : '')}"><div class="thumb">${art(
         p,
         0
       )}</div><div class="body"><div class="cat">${cat}</div><h3>${title}</h3><div class="price"><b>${INR(
