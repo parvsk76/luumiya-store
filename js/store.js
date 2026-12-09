@@ -1,6 +1,6 @@
 /* LUUMIYA data layer.
-   Mode 'local'    : sab kuch browser localStorage me (Demo). Customer ke orders admin ko nahi dikhenge jab tak alag browser ho.
-   Mode 'firebase' : Firestore + Firebase Auth (CONFIG.FIREBASE set hone par). Real store ke liye yahi use karein. */
+   Mode 'local'    : browser localStorage (Demo).
+   Mode 'firebase' : Firestore + Firebase Auth (when CONFIG.FIREBASE is set). */
 const Store = (() => {
   const cfg = () =>
     typeof window !== 'undefined' && window.CONFIG && typeof window.CONFIG === 'object'
@@ -28,8 +28,26 @@ const Store = (() => {
   const SKEY = 'luumiya_admin_session';
   const DKEY = 'luumiya_demo_user';
 
-  const clone = (o) => JSON.parse(JSON.stringify(o));
-  const clean = (o) => JSON.parse(JSON.stringify(o));
+  const clone = (o) => {
+    if (o == null || typeof o !== 'object') return o;
+    if (typeof structuredClone === 'function') {
+      try {
+        return structuredClone(o);
+      } catch (_) {}
+    }
+    return JSON.parse(JSON.stringify(o));
+  };
+
+  const clean = (o) => {
+    if (o == null || typeof o !== 'object') return o;
+    if (Array.isArray(o)) return o.map(clean);
+    const out = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (v !== undefined) out[k] = clean(v);
+    }
+    return out;
+  };
+
   const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const numOr = (v, fb = 0) => {
     const n = Number(v);
@@ -40,8 +58,7 @@ const Store = (() => {
     if (!p || typeof p !== 'object') return false;
     if (p.deleted === true || p.active === false || p.isActive === false) return false;
     const st = String(p.status || '').trim().toLowerCase();
-    if (['draft', 'archived', 'inactive', 'hidden', 'deleted'].includes(st)) return false;
-    return true;
+    return !['draft', 'archived', 'inactive', 'hidden', 'deleted'].includes(st);
   };
 
   const hasSeed = Array.isArray(window.SEED_PRODUCTS) && window.SEED_PRODUCTS.length > 0;
@@ -55,7 +72,7 @@ const Store = (() => {
   let fb = null;
   let ready = null;
   let authReady = null;
-  let dbSettingsApplied = false;
+  let syncInFlight = null;
   const loadedScripts = new Set();
 
   /* ---------- helpers ---------- */
@@ -82,7 +99,7 @@ const Store = (() => {
     return new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = src;
-      s.async = false;
+      s.async = true;
       s.onload = () => {
         loadedScripts.add(src);
         res();
@@ -98,6 +115,14 @@ const Store = (() => {
       timer = setTimeout(() => rej(new Error(label + ' timed out')), ms);
     });
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  };
+
+  const runIdle = (fn, delayMs = 2000) => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => fn(), { timeout: delayMs });
+    } else {
+      setTimeout(fn, delayMs);
+    }
   };
 
   function localLoad() {
@@ -179,10 +204,10 @@ const Store = (() => {
     ).catch(() => authInstance.currentUser || null);
   }
 
-  /* ---------- lazy auth loader (avoids auth iframe on non-auth pages) ---------- */
+  /* ---------- lazy auth loader ---------- */
   async function ensureAuth() {
     if (MODE === 'local') return;
-    await init();
+    await init({ blockingSync: true });
     if (authReady) return authReady;
     authReady = (async () => {
       try {
@@ -226,8 +251,42 @@ const Store = (() => {
     };
   }
 
+  async function syncRemote() {
+    if (MODE !== 'firebase' || !fb || !fb.db || typeof fb.db.collection !== 'function') return;
+    if (syncInFlight) return syncInFlight;
+    syncInFlight = (async () => {
+      try {
+        const [remoteRes, ss] = await withTimeout(
+          Promise.all([fetchRemoteProducts(fb.db), fb.db.collection('settings').doc('main').get()]),
+          7000,
+          'Firestore sync'
+        );
+        let changed = false;
+        if (remoteRes && Array.isArray(remoteRes.items) && remoteRes.items.length > 0) {
+          cache.products = remoteRes.items;
+          changed = true;
+        } else if (remoteRes && remoteRes.empty && !hasSeed) {
+          cache.products = [];
+          changed = true;
+        }
+        if (ss && ss.exists) {
+          cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
+          changed = true;
+        }
+        if (changed) {
+          window.dispatchEvent(new Event('store:updated'));
+        }
+      } catch (_) {
+        // Keep seed/cached state smoothly without noisy errors on slow networks
+      } finally {
+        syncInFlight = null;
+      }
+    })();
+    return syncInFlight;
+  }
+
   /* ---------- init ---------- */
-  function init() {
+  function init(opts = {}) {
     if (ready) return ready;
     ready = (async () => {
       try {
@@ -241,6 +300,7 @@ const Store = (() => {
         const v = '10.12.2';
         const base = 'https://www.gstatic.com/firebasejs/' + v + '/';
         const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
+        const isHome = page === 'home' || location.pathname === '/' || location.pathname === '/index.html';
         const needsAuthNow =
           ['account', 'cart', 'checkout', 'admin'].includes(page) ||
           /account|cart|checkout|admin/i.test(location.pathname);
@@ -251,16 +311,12 @@ const Store = (() => {
         if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
 
         const db = window.firebase.firestore();
-        if (!dbSettingsApplied) {
-          dbSettingsApplied = true;
-          try {
-            db.settings({
-              experimentalAutoDetectLongPolling: true,
-              ignoreUndefinedProperties: true,
-              merge: true
-            });
-          } catch (_) {}
-        }
+        try {
+          db.settings({
+            experimentalForceLongPolling: true,
+            ignoreUndefinedProperties: true
+          });
+        } catch (_) {}
 
         fb = { db, auth: null, user: null, _listenerAttached: false };
 
@@ -273,36 +329,10 @@ const Store = (() => {
           await authReady;
         }
 
-        const syncRemote = async () => {
-          try {
-            if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
-            const [remoteRes, ss] = await withTimeout(
-              Promise.all([fetchRemoteProducts(fb.db), fb.db.collection('settings').doc('main').get()]),
-              7000,
-              'Firestore sync'
-            );
-            let changed = false;
-            if (remoteRes && Array.isArray(remoteRes.items) && remoteRes.items.length > 0) {
-              cache.products = remoteRes.items;
-              changed = true;
-            } else if (remoteRes && remoteRes.empty && !hasSeed) {
-              cache.products = [];
-              changed = true;
-            }
-            if (ss && ss.exists) {
-              cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
-              changed = true;
-            }
-            if (changed) {
-              window.dispatchEvent(new Event('store:updated'));
-            }
-          } catch (e) {
-            console.warn('Firestore sync warning:', e && e.message ? e.message : e);
-          }
-        };
-
-        if (cache.products.length > 0) {
-          syncRemote();
+        if (!opts.blockingSync && isHome && hasSeed && cache.products.length > 0) {
+          const scheduleSync = () => runIdle(() => { syncRemote(); }, 2500);
+          if (document.readyState === 'complete') scheduleSync();
+          else window.addEventListener('load', scheduleSync, { once: true });
         } else {
           await syncRemote();
         }
@@ -410,7 +440,7 @@ const Store = (() => {
     };
   }
 
-  /* ---------- customer sign-in (Email, Sign-up, Reset & Google) ---------- */
+  /* ---------- customer sign-in ---------- */
   const Auth = {
     user() {
       if (MODE === 'firebase') {
@@ -496,7 +526,6 @@ const Store = (() => {
           if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') {
             throw new Error('Sign-in was cancelled.');
           }
-          console.error(e);
           throw new Error('Google sign-in failed. Please try again.');
         }
         return;
@@ -659,7 +688,6 @@ const Store = (() => {
         }
       }
       if (lastErr) {
-        console.error(lastErr);
         throw new Error('Could not save your order. Please try again or contact support.');
       }
       lines.forEach((l) => {
@@ -671,7 +699,6 @@ const Store = (() => {
     return order;
   }
 
-  // Live Blue Dart auto-refresh when customer opens /track
   async function liveBlueDartPull(doc) {
     const workerUrl = cfg().WORKER_URL;
     if (!doc || !doc.awb || !workerUrl) return doc;
@@ -716,7 +743,7 @@ const Store = (() => {
   }
 
   async function track(orderId, mobile) {
-    await init();
+    await init({ blockingSync: true });
     const id = String(orderId || '').trim().toUpperCase();
     const digits = String(mobile || '').replace(/\D/g, '');
     if (!id || !digits) return null;
@@ -747,7 +774,7 @@ const Store = (() => {
   }
 
   async function sendMessage(m) {
-    await init();
+    await init({ blockingSync: true });
     const doc = {
       name: String((m && m.name) || '').trim(),
       email: String((m && m.email) || '').trim(),
@@ -808,14 +835,14 @@ const Store = (() => {
       return sessionStorage.getItem(SKEY) === '1';
     },
     async allProducts() {
-      await init();
+      await init({ blockingSync: true });
       if (MODE === 'local') return ldb.products;
       const s = await fb.db.collection('products').get();
       cache.products = s.docs.map((d) => ({ id: d.id, ...d.data() }));
       return cache.products;
     },
     async saveProduct(rawProd) {
-      await init();
+      await init({ blockingSync: true });
       const p = clone(rawProd || {});
       p.id = String(p.id || 'LM-' + Date.now().toString(36).toUpperCase());
       p.price = numOr(p.price, 0);
@@ -845,7 +872,7 @@ const Store = (() => {
       return p;
     },
     async deleteProduct(id) {
-      await init();
+      await init({ blockingSync: true });
       const targetId = String(id);
       if (MODE === 'local') {
         ldb.products = ldb.products.filter((p) => String(p.id) !== targetId);
@@ -857,7 +884,7 @@ const Store = (() => {
       }
     },
     async saveSettings(s) {
-      await init();
+      await init({ blockingSync: true });
       cache.settings = { ...cache.settings, ...(s || {}) };
       if (MODE === 'local') {
         ldb.settings = cache.settings;
@@ -867,14 +894,13 @@ const Store = (() => {
       }
     },
     async listOrders() {
-      await init();
+      await init({ blockingSync: true });
       if (MODE === 'local') return ldb.orders;
       const s = await fb.db.collection('orders').orderBy('date', 'desc').limit(1000).get();
       return s.docs.map((d) => d.data());
     },
     async updateOrder(order, patch = {}, extraNote = '') {
-      await init();
-      const prevStatus = order && order.status;
+      await init({ blockingSync: true });
       const o = clone(order || {});
       const pPatch = patch && typeof patch === 'object' ? patch : {};
       o.timeline = [...(o.timeline || [])];
@@ -888,6 +914,7 @@ const Store = (() => {
       if (extraNote && !o.timeline.includes(extraNote)) {
         o.timeline.push(extraNote);
       }
+      const prevStatus = o.status;
       Object.assign(o, pPatch);
       const becameReturnOrCancel =
         (o.status === 'Cancelled' || o.status === 'Returned') &&
@@ -934,13 +961,13 @@ const Store = (() => {
       return o;
     },
     async listMessages() {
-      await init();
+      await init({ blockingSync: true });
       if (MODE === 'local') return ldb.messages;
       const s = await fb.db.collection('messages').orderBy('date', 'desc').limit(300).get();
       return s.docs.map((d) => ({ ...d.data(), id: d.id }));
     },
     async setMessageRead(id, read) {
-      await init();
+      await init({ blockingSync: true });
       if (MODE === 'local') {
         const m = ldb.messages.find((x) => String(x.id) === String(id));
         if (m) {
@@ -952,7 +979,7 @@ const Store = (() => {
       }
     },
     async deleteMessage(id) {
-      await init();
+      await init({ blockingSync: true });
       if (MODE === 'local') {
         ldb.messages = ldb.messages.filter((x) => String(x.id) !== String(id));
         localSave();
