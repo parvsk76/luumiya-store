@@ -14,10 +14,10 @@
   Content-Type: text/plain; charset=utf-8
 
 /js/*
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=3600, must-revalidate
 
 /styles/*
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=3600, must-revalidate
 
 /images/*
   Cache-Control: public, max-age=2592000

@@ -174,10 +174,16 @@ const Store = (() => {
   }
 
   async function fetchSettings() {
-    const r = await fetch(fsBase() + '/settings/main');
-    if (r.status === 404) return null;
+    // Collection query: returns 200 even when settings/main does not exist yet (no 404 in console)
+    const r = await fetch(fsBase() + ':runQuery', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'settings' }] } })
+    });
     if (!r.ok) throw new Error('Settings request failed: ' + r.status);
-    return decodeFields((await r.json()).fields);
+    const rows = await r.json();
+    const row = rows.find((x) => x && x.document && /\/settings\/main$/.test(x.document.name));
+    return row ? decodeFields(row.document.fields) : null;
   }
 
   async function syncRemote() {
