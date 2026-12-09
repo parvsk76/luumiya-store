@@ -16,11 +16,13 @@ const Store = (() => {
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (n) => Math.round(n * 100) / 100;
   const hasSeed = Array.isArray(window.SEED_PRODUCTS) && window.SEED_PRODUCTS.length > 0;
+  const isLiveDoc = (p) => !!p && p.active !== false && p.deleted !== true;
   const cache = {
     products: MODE === 'firebase' ? [] : (hasSeed ? clone(window.SEED_PRODUCTS) : []),
     settings: clone(BASE_SETTINGS)
   };
   let ldb = null, fb = null, ready = null, authReady = null;
+  let syncInFlight = null;
   const loadedScripts = new Set();
 
   /* ---------- helpers ---------- */
