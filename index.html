@@ -34,11 +34,12 @@
 <link rel="apple-touch-icon" sizes="96x96" href="/favicon-96x96.png">
 
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preload" as="image" href="/images/products/LM-KURTA-1.jpg" fetchpriority="high">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;600;700&display=swap"></noscript>
 
-<link rel="preload" as="style" href="/styles/theme.css">
 <link rel="stylesheet" href="/styles/theme.css">
 
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"LUUMIYA","legalName":"Vaani Trading","url":"https://luumiya.com/","logo":{"@type":"ImageObject","url":"https://luumiya.com/favicon-96x96.png","width":96,"height":96},"email":"vaniparveenhindi@gmail.com","areaServed":"IN","address":{"@type":"PostalAddress","addressLocality":"Hansi","addressRegion":"Haryana","addressCountry":"IN"}}</script>
@@ -104,7 +105,7 @@
     font-size: 0.84rem;
     line-height: 1.35;
     height: 1.35em;
-    min-width: 78px;
+    min-width: 84px;
     white-space: nowrap;
     overflow: hidden;
   }
@@ -207,7 +208,7 @@
     .arches .arch:nth-child(2) { height: 260px; }
     .arches .arch:nth-child(3) { height: 190px; }
     .arches .arch strong { font-size: 0.92rem; }
-    .arches .arch span { font-size: 0.74rem; min-width: 68px; }
+    .arches .arch span { font-size: 0.74rem; min-width: 72px; }
   }
 </style>
 <script src="/js/consent.js" defer></script>
@@ -249,15 +250,15 @@
     <div class="arches" role="region" aria-label="Shop by category">
       <a class="arch" href="/shop?cat=Cosmetics">
         <img src="/images/products/LM-GLOW-1.jpg" alt="LUUMIYA daily skincare collection" width="380" height="1000" loading="eager" decoding="async">
-        <strong>Skincare</strong><span data-count="Cosmetics">&nbsp;</span>
+        <strong>Skincare</strong><span data-count="Cosmetics">0 products</span>
       </a>
       <a class="arch" href="/shop?cat=Garments">
         <img src="/images/products/LM-KURTA-1.jpg" alt="LUUMIYA breathable cotton garments" width="477" height="1000" loading="eager" fetchpriority="high" decoding="async">
-        <strong>Garments</strong><span data-count="Garments">&nbsp;</span>
+        <strong>Garments</strong><span data-count="Garments">0 products</span>
       </a>
       <a class="arch" href="/shop?cat=Footwear">
         <img src="/images/products/LM-SLIDE-1.jpg" alt="LUUMIYA everyday comfortable footwear" width="438" height="1000" loading="eager" decoding="async">
-        <strong>Footwear</strong><span data-count="Footwear">&nbsp;</span>
+        <strong>Footwear</strong><span data-count="Footwear">0 products</span>
       </a>
     </div>
   </div></section>
@@ -301,7 +302,6 @@
     </div>
   </div></section>
 
-  <!--sc-->
   <section class="section white"><div class="wrap">
     <div class="home-info-grid">
       <article class="home-info-card">
