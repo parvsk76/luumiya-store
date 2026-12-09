@@ -30,10 +30,18 @@ const Store = (() => {
     return Number.isFinite(n) ? n : fb;
   };
 
+  const isLiveDoc = (p) => {
+    if (!p || typeof p !== 'object') return false;
+    if (p.deleted === true || p.active === false || p.isActive === false) return false;
+    const st = String(p.status || '').trim().toLowerCase();
+    if (['draft', 'archived', 'inactive', 'hidden', 'deleted'].includes(st)) return false;
+    return true;
+  };
+
   const hasSeed = Array.isArray(window.SEED_PRODUCTS) && window.SEED_PRODUCTS.length > 0;
 
   const cache = {
-    products: MODE === 'firebase' ? (hasSeed ? clone(window.SEED_PRODUCTS) : []) : (hasSeed ? clone(window.SEED_PRODUCTS) : []),
+    products: hasSeed ? clone(window.SEED_PRODUCTS) : [],
     settings: clone(BASE_SETTINGS)
   };
 
@@ -141,110 +149,135 @@ const Store = (() => {
     await init();
     if (authReady) return authReady;
     authReady = (async () => {
-      const v = '10.12.2';
-      const base = 'https://www.gstatic.com/firebasejs/' + v + '/';
-      if (!window.firebase || !window.firebase.auth) {
-        await loadScript(base + 'firebase-auth-compat.js');
+      try {
+        const v = '10.12.2';
+        const base = 'https://www.gstatic.com/firebasejs/' + v + '/';
+        if (!window.firebase || !window.firebase.auth) {
+          await loadScript(base + 'firebase-auth-compat.js');
+        }
+        if (!fb) fb = { db: window.firebase.firestore(), auth: null, user: null, _listenerAttached: false };
+        fb.auth = window.firebase.auth();
+        fb.user = await withTimeout(
+          new Promise((res) => {
+            const off = fb.auth.onAuthStateChanged((u) => {
+              off();
+              res(u || null);
+            });
+          }),
+          6000,
+          'Auth state'
+        ).catch(() => fb.auth.currentUser || null);
+        attachAuthListener();
+      } catch (e) {
+        authReady = null;
+        throw e;
       }
-      if (!fb) fb = { db: window.firebase.firestore(), auth: null, user: null, _listenerAttached: false };
-      fb.auth = window.firebase.auth();
-      fb.user = await withTimeout(
-        new Promise((res) => {
-          const off = fb.auth.onAuthStateChanged((u) => {
-            off();
-            res(u || null);
-          });
-        }),
-        6000,
-        'Auth state'
-      ).catch(() => fb.auth.currentUser || null);
-      attachAuthListener();
     })();
     return authReady;
+  }
+
+  /* ---------- fetch active/live products from Firestore ---------- */
+  async function fetchRemoteProducts(db) {
+    const col = db.collection('products');
+    try {
+      const activeSnap = await col.where('active', '==', true).get();
+      if (!activeSnap.empty) {
+        return activeSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLiveDoc);
+      }
+    } catch (_) {}
+
+    const allSnap = await col.get();
+    if (allSnap.empty) return null;
+    return allSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLiveDoc);
   }
 
   /* ---------- init ---------- */
   function init() {
     if (ready) return ready;
     ready = (async () => {
-      if (MODE === 'local') {
-        ldb = localLoad();
-        cache.products = ldb.products;
-        cache.settings = { ...clone(BASE_SETTINGS), ...ldb.settings };
-        return;
-      }
-
-      const v = '10.12.2';
-      const base = 'https://www.gstatic.com/firebasejs/' + v + '/';
-      const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
-      const needsAuthNow = ['account', 'cart', 'checkout', 'admin'].includes(page) || /account|cart|checkout|admin/i.test(location.pathname);
-
-      await loadScript(base + 'firebase-app-compat.js');
-      if (!window.firebase.apps.length) window.firebase.initializeApp(cfg().FIREBASE);
-      await loadScript(base + 'firebase-firestore-compat.js');
-      if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
-
-      const db = window.firebase.firestore();
       try {
-        db.settings({
-          experimentalAutoDetectLongPolling: true,
-          ignoreUndefinedProperties: true
-        });
-      } catch (_) {}
-
-      fb = { db, auth: null, user: null, _listenerAttached: false };
-
-      if (needsAuthNow) {
-        fb.auth = window.firebase.auth();
-        authReady = (async () => {
-          fb.user = await withTimeout(
-            new Promise((res) => {
-              const off = fb.auth.onAuthStateChanged((u) => {
-                off();
-                res(u || null);
-              });
-            }),
-            6000,
-            'Auth state'
-          ).catch(() => fb.auth.currentUser || null);
-          attachAuthListener();
-        })();
-        await authReady;
-      }
-
-      const syncRemote = async () => {
-        try {
-          if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
-          const [ps, ss] = await withTimeout(
-            Promise.all([
-              fb.db.collection('products').where('active', '==', true).get(),
-              fb.db.collection('settings').doc('main').get()
-            ]),
-            8000,
-            'Firestore sync'
-          );
-          if (!ps.empty) {
-            cache.products = ps.docs.map((d) => ({ id: d.id, ...d.data() }));
-          } else if (!hasSeed) {
-            cache.products = [];
-          }
-          if (ss && ss.exists) {
-            cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
-          }
-          window.dispatchEvent(new Event('store:updated'));
-        } catch (e) {
-          console.warn('Firestore sync warning:', e && e.message ? e.message : e);
+        if (MODE === 'local') {
+          ldb = localLoad();
+          cache.products = ldb.products.filter(isLiveDoc);
+          cache.settings = { ...clone(BASE_SETTINGS), ...ldb.settings };
+          return;
         }
-      };
 
-      await syncRemote();
+        const v = '10.12.2';
+        const base = 'https://www.gstatic.com/firebasejs/' + v + '/';
+        const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
+        const needsAuthNow = ['account', 'cart', 'checkout', 'admin'].includes(page) || /account|cart|checkout|admin/i.test(location.pathname);
+
+        await loadScript(base + 'firebase-app-compat.js');
+        if (!window.firebase.apps.length) window.firebase.initializeApp(cfg().FIREBASE);
+        await loadScript(base + 'firebase-firestore-compat.js');
+        if (needsAuthNow) await loadScript(base + 'firebase-auth-compat.js');
+
+        const db = window.firebase.firestore();
+        try {
+          db.settings({
+            experimentalAutoDetectLongPolling: true,
+            ignoreUndefinedProperties: true
+          });
+        } catch (_) {}
+
+        fb = { db, auth: null, user: null, _listenerAttached: false };
+
+        if (needsAuthNow) {
+          fb.auth = window.firebase.auth();
+          authReady = (async () => {
+            fb.user = await withTimeout(
+              new Promise((res) => {
+                const off = fb.auth.onAuthStateChanged((u) => {
+                  off();
+                  res(u || null);
+                });
+              }),
+              6000,
+              'Auth state'
+            ).catch(() => fb.auth.currentUser || null);
+            attachAuthListener();
+          })();
+          await authReady;
+        }
+
+        const syncRemote = async () => {
+          try {
+            if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
+            const [remoteProds, ss] = await withTimeout(
+              Promise.all([
+                fetchRemoteProducts(fb.db),
+                fb.db.collection('settings').doc('main').get()
+              ]),
+              8000,
+              'Firestore sync'
+            );
+            if (Array.isArray(remoteProds) && remoteProds.length > 0) {
+              cache.products = remoteProds;
+            } else if (Array.isArray(remoteProds) && remoteProds.length === 0 && !hasSeed) {
+              cache.products = [];
+            }
+            if (ss && ss.exists) {
+              cache.settings = { ...clone(BASE_SETTINGS), ...ss.data() };
+            }
+            window.dispatchEvent(new Event('store:updated'));
+          } catch (e) {
+            console.warn('Firestore sync warning:', e && e.message ? e.message : e);
+          }
+        };
+
+        await syncRemote();
+      } catch (err) {
+        ready = null;
+        throw err;
+      }
     })();
     return ready;
   }
 
   /* ---------- catalogue ---------- */
-  const products = () => cache.products.filter((p) => p && p.active !== false);
-  const product = (id) => products().find((p) => p.id === id);
+  const products = () => (Array.isArray(cache.products) ? cache.products.filter(isLiveDoc) : []);
+  const product = (id) => products().find((p) => String(p.id) === String(id));
   const settings = () => cache.settings;
   const categories = () => ['Cosmetics', 'Garments', 'Footwear'];
 
@@ -539,9 +572,9 @@ const Store = (() => {
           b.set(fb.db.collection('orders').doc(order.id), clean(order));
           b.set(fb.db.collection('tracking').doc(order.id), clean(trackDoc(order)));
           lines.forEach((l) => {
-            b.update(fb.db.collection('products').doc(l.id), {
-              stock: window.firebase.firestore.FieldValue.increment(-numOr(l.qty, 0))
-            });
+            const pRef = fb.db.collection('products').doc(String(l.id));
+            const nextStock = Math.max(0, numOr(l.product.stock, 0) - numOr(l.qty, 0));
+            b.set(pRef, { stock: nextStock }, { merge: true });
           });
           await b.commit();
           lastErr = null;
@@ -556,7 +589,7 @@ const Store = (() => {
         throw new Error('Could not save your order. Please try again or contact support.');
       }
       lines.forEach((l) => {
-        const p = cache.products.find((x) => x.id === l.id);
+        const p = cache.products.find((x) => String(x.id) === String(l.id));
         if (p) p.stock = Math.max(0, numOr(p.stock, 0) - numOr(l.qty, 0));
       });
     }
@@ -579,7 +612,7 @@ const Store = (() => {
         6000,
         'Courier tracking'
       );
-      const d = await r.json();
+      const d = await r.json().catch(() => null);
       const tr = d && d.results && d.results[doc.awb];
       if (!tr || !tr.status) return doc;
       const nextTimeline = [...(doc.timeline || [])];
@@ -707,6 +740,7 @@ const Store = (() => {
       p.gst = numOr(p.gst, 0);
       p.stock = Math.max(0, numOr(p.stock, 0));
       p.customShipping = numOr(p.customShipping, 0);
+      if (typeof p.active !== 'boolean') p.active = true;
       p.images = (Array.isArray(p.images) ? p.images : []).filter(Boolean).slice(0, 4);
       p.createdAt ||= new Date().toISOString();
       if (MODE === 'local') {
