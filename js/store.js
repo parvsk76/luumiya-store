@@ -2,19 +2,25 @@
    Mode 'local'    : sab kuch browser localStorage me (Demo). Customer ke orders admin ko nahi dikhenge jab tak alag browser ho.
    Mode 'firebase' : Firestore + Firebase Auth (CONFIG.FIREBASE set hone par). Real store ke liye yahi use karein. */
 const Store = (() => {
-  const cfg = () => (typeof window !== 'undefined' && window.CONFIG && typeof window.CONFIG === 'object') ? window.CONFIG : {};
+  const cfg = () =>
+    typeof window !== 'undefined' && window.CONFIG && typeof window.CONFIG === 'object'
+      ? window.CONFIG
+      : {};
   const hasFirebaseCfg = !!(cfg().FIREBASE && cfg().FIREBASE.projectId);
   const MODE = hasFirebaseCfg ? 'firebase' : 'local';
 
-  const BASE_SETTINGS = (typeof DEFAULT_SETTINGS === 'object' && DEFAULT_SETTINGS) ? DEFAULT_SETTINGS : {
-    freeShipAbove: 999,
-    shippingFee: 79,
-    codEnabled: true,
-    codFee: 49,
-    codMax: 5000,
-    returnDays: 7,
-    announcement: ''
-  };
+  const BASE_SETTINGS =
+    typeof DEFAULT_SETTINGS === 'object' && DEFAULT_SETTINGS
+      ? DEFAULT_SETTINGS
+      : {
+          freeShipAbove: 999,
+          shippingFee: 79,
+          codEnabled: true,
+          codFee: 49,
+          codMax: 5000,
+          returnDays: 7,
+          announcement: ''
+        };
 
   const LKEY = 'luumiya_v2';
   const CKEY = 'luumiya_cart_v2';
@@ -41,7 +47,7 @@ const Store = (() => {
   const hasSeed = Array.isArray(window.SEED_PRODUCTS) && window.SEED_PRODUCTS.length > 0;
 
   const cache = {
-    products: hasSeed ? clone(window.SEED_PRODUCTS) : [],
+    products: hasSeed ? clone(window.SEED_PRODUCTS).filter(isLiveDoc) : [],
     settings: clone(BASE_SETTINGS)
   };
 
@@ -55,7 +61,9 @@ const Store = (() => {
   async function sha256(s) {
     try {
       const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
-      return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+      return Array.from(new Uint8Array(b))
+        .map((x) => x.toString(16).padStart(2, '0'))
+        .join('');
     } catch (_) {
       let h = 5381;
       for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
@@ -120,13 +128,22 @@ const Store = (() => {
   const newOrderId = () => {
     const d = new Date();
     const p = (n) => String(n).padStart(2, '0');
-    return 'LM' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + (1000 + Math.floor(Math.random() * 9000));
+    return (
+      'LM' +
+      String(d.getFullYear()).slice(2) +
+      p(d.getMonth() + 1) +
+      p(d.getDate()) +
+      '-' +
+      (1000 + Math.floor(Math.random() * 9000))
+    );
   };
 
   const authErrorText = (e) => {
     const code = (e && e.code) || '';
-    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'Incorrect email or password.';
-    if (code === 'auth/email-already-in-use') return 'An account with this email already exists. Try signing in.';
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found')
+      return 'Incorrect email or password.';
+    if (code === 'auth/email-already-in-use')
+      return 'An account with this email already exists. Try signing in.';
     if (code === 'auth/weak-password') return 'Password should be at least 6 characters.';
     if (code === 'auth/invalid-email') return 'Please enter a valid email address.';
     if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait a minute and try again.';
@@ -143,6 +160,24 @@ const Store = (() => {
     });
   }
 
+  function waitFirstAuthUser(authInstance, timeoutMs = 6000) {
+    return withTimeout(
+      new Promise((res) => {
+        let settled = false;
+        const off = authInstance.onAuthStateChanged((u) => {
+          if (settled) return;
+          settled = true;
+          try {
+            off();
+          } catch (_) {}
+          res(u || null);
+        });
+      }),
+      timeoutMs,
+      'Auth state'
+    ).catch(() => authInstance.currentUser || null);
+  }
+
   /* ---------- lazy auth loader (avoids auth iframe on non-auth pages) ---------- */
   async function ensureAuth() {
     if (MODE === 'local') return;
@@ -155,18 +190,11 @@ const Store = (() => {
         if (!window.firebase || !window.firebase.auth) {
           await loadScript(base + 'firebase-auth-compat.js');
         }
-        if (!fb) fb = { db: window.firebase.firestore(), auth: null, user: null, _listenerAttached: false };
+        if (!fb) {
+          fb = { db: window.firebase.firestore(), auth: null, user: null, _listenerAttached: false };
+        }
         fb.auth = window.firebase.auth();
-        fb.user = await withTimeout(
-          new Promise((res) => {
-            const off = fb.auth.onAuthStateChanged((u) => {
-              off();
-              res(u || null);
-            });
-          }),
-          6000,
-          'Auth state'
-        ).catch(() => fb.auth.currentUser || null);
+        fb.user = await waitFirstAuthUser(fb.auth, 6000);
         attachAuthListener();
       } catch (e) {
         authReady = null;
@@ -182,13 +210,19 @@ const Store = (() => {
     try {
       const activeSnap = await col.where('active', '==', true).get();
       if (!activeSnap.empty) {
-        return activeSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLiveDoc);
+        return {
+          empty: false,
+          items: activeSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLiveDoc)
+        };
       }
     } catch (_) {}
 
     const allSnap = await col.get();
-    if (allSnap.empty) return null;
-    return allSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLiveDoc);
+    if (allSnap.empty) return { empty: true, items: [] };
+    return {
+      empty: false,
+      items: allSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isLiveDoc)
+    };
   }
 
   /* ---------- init ---------- */
@@ -198,15 +232,17 @@ const Store = (() => {
       try {
         if (MODE === 'local') {
           ldb = localLoad();
-          cache.products = ldb.products.filter(isLiveDoc);
-          cache.settings = { ...clone(BASE_SETTINGS), ...ldb.settings };
+          cache.products = (ldb.products || []).filter(isLiveDoc);
+          cache.settings = { ...clone(BASE_SETTINGS), ...(ldb.settings || {}) };
           return;
         }
 
         const v = '10.12.2';
         const base = 'https://www.gstatic.com/firebasejs/' + v + '/';
         const page = (document.body && document.body.dataset && document.body.dataset.page) || '';
-        const needsAuthNow = ['account', 'cart', 'checkout', 'admin'].includes(page) || /account|cart|checkout|admin/i.test(location.pathname);
+        const needsAuthNow =
+          ['account', 'cart', 'checkout', 'admin'].includes(page) ||
+          /account|cart|checkout|admin/i.test(location.pathname);
 
         await loadScript(base + 'firebase-app-compat.js');
         if (!window.firebase.apps.length) window.firebase.initializeApp(cfg().FIREBASE);
@@ -226,16 +262,7 @@ const Store = (() => {
         if (needsAuthNow) {
           fb.auth = window.firebase.auth();
           authReady = (async () => {
-            fb.user = await withTimeout(
-              new Promise((res) => {
-                const off = fb.auth.onAuthStateChanged((u) => {
-                  off();
-                  res(u || null);
-                });
-              }),
-              6000,
-              'Auth state'
-            ).catch(() => fb.auth.currentUser || null);
+            fb.user = await waitFirstAuthUser(fb.auth, 6000);
             attachAuthListener();
           })();
           await authReady;
@@ -244,17 +271,14 @@ const Store = (() => {
         const syncRemote = async () => {
           try {
             if (!fb || !fb.db || typeof fb.db.collection !== 'function') return;
-            const [remoteProds, ss] = await withTimeout(
-              Promise.all([
-                fetchRemoteProducts(fb.db),
-                fb.db.collection('settings').doc('main').get()
-              ]),
+            const [remoteRes, ss] = await withTimeout(
+              Promise.all([fetchRemoteProducts(fb.db), fb.db.collection('settings').doc('main').get()]),
               8000,
               'Firestore sync'
             );
-            if (Array.isArray(remoteProds) && remoteProds.length > 0) {
-              cache.products = remoteProds;
-            } else if (Array.isArray(remoteProds) && remoteProds.length === 0 && !hasSeed) {
+            if (remoteRes && Array.isArray(remoteRes.items) && remoteRes.items.length > 0) {
+              cache.products = remoteRes.items;
+            } else if (remoteRes && remoteRes.empty && !hasSeed) {
               cache.products = [];
             }
             if (ss && ss.exists) {
@@ -291,10 +315,12 @@ const Store = (() => {
     }
   };
   const writeCart = (c) => {
-    try { localStorage.setItem(CKEY, JSON.stringify(c)); } catch (_) {}
+    try {
+      localStorage.setItem(CKEY, JSON.stringify(c));
+    } catch (_) {}
     window.dispatchEvent(new Event('cart:change'));
   };
-  const lineKey = (id, size, color) => [id, size || '', color || ''].join('|');
+  const lineKey = (id, size, color) => [String(id), size || '', color || ''].join('|');
 
   const cart = {
     add(id, qty = 1, size = '', color = '') {
@@ -303,24 +329,31 @@ const Store = (() => {
       const c = readCart();
       const k = lineKey(id, size, color);
       const l = c.find((x) => x.key === k);
-      const want = (l ? numOr(l.qty, 0) : 0) + Math.max(1, numOr(qty, 1));
-      const maxStock = numOr(p.stock, 0);
-      if (want > maxStock) {
+      const stepQty = Math.max(1, Math.floor(numOr(qty, 1)));
+      const want = (l ? Math.max(0, Math.floor(numOr(l.qty, 0))) : 0) + stepQty;
+      const maxStock = Math.max(0, Math.floor(numOr(p.stock, 0)));
+      if (maxStock < 1 || want > maxStock) {
         return { ok: false, msg: maxStock > 0 ? 'Only ' + maxStock + ' left in stock.' : 'Out of stock.' };
       }
       if (l) l.qty = want;
-      else c.push({ key: k, id, size, color, qty: want });
+      else c.push({ key: k, id: String(id), size, color, qty: want });
       writeCart(c);
       return { ok: true };
     },
     setQty(key, qty) {
       const c = readCart();
-      const l = c.find((x) => x.key === key);
-      if (!l) return;
+      const idx = c.findIndex((x) => x.key === key);
+      if (idx === -1) return;
+      const l = c[idx];
       const p = product(l.id);
-      const nextQty = numOr(qty, 0);
-      if (nextQty <= 0) c.splice(c.indexOf(l), 1);
-      else l.qty = Math.min(nextQty, p ? numOr(p.stock, nextQty) : nextQty);
+      const nextQty = Math.floor(numOr(qty, 0));
+      if (nextQty <= 0) {
+        c.splice(idx, 1);
+      } else {
+        const cap = p ? Math.max(0, Math.floor(numOr(p.stock, nextQty))) : nextQty;
+        if (cap < 1) c.splice(idx, 1);
+        else l.qty = Math.min(nextQty, cap);
+      }
       writeCart(c);
     },
     remove(key) {
@@ -329,9 +362,11 @@ const Store = (() => {
     clear() {
       writeCart([]);
     },
-    count: () => readCart().reduce((a, b) => a + numOr(b.qty, 0), 0),
+    count: () => readCart().reduce((a, b) => a + Math.max(0, numOr(b && b.qty, 0)), 0),
     lines() {
-      return readCart().map((l) => ({ ...l, product: product(l.id) })).filter((l) => l.product);
+      return readCart()
+        .map((l) => ({ ...l, product: product(l.id) }))
+        .filter((l) => l.product);
     }
   };
 
@@ -365,9 +400,15 @@ const Store = (() => {
     user() {
       if (MODE === 'firebase') {
         const u = (fb && fb.user) || (fb && fb.auth && fb.auth.currentUser) || null;
-        return u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null;
+        return u
+          ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' }
+          : null;
       }
-      try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch (_) { return null; }
+      try {
+        return JSON.parse(localStorage.getItem(DKEY) || 'null');
+      } catch (_) {
+        return null;
+      }
     },
     async signInWithEmail(email, password) {
       await ensureAuth();
@@ -378,9 +419,14 @@ const Store = (() => {
           fb.user = cred.user;
           window.dispatchEvent(new Event('auth:change'));
           return;
-        } catch (e) { throw new Error(authErrorText(e)); }
+        } catch (e) {
+          throw new Error(authErrorText(e));
+        }
       }
-      localStorage.setItem(DKEY, JSON.stringify({ uid: 'demo-' + em.toLowerCase(), name: em.split('@')[0], email: em, photo: '' }));
+      localStorage.setItem(
+        DKEY,
+        JSON.stringify({ uid: 'demo-' + em.toLowerCase(), name: em.split('@')[0], email: em, photo: '' })
+      );
       window.dispatchEvent(new Event('auth:change'));
     },
     async signUpWithEmail(email, password, name) {
@@ -396,9 +442,14 @@ const Store = (() => {
           fb.user = fb.auth.currentUser || cred.user;
           window.dispatchEvent(new Event('auth:change'));
           return;
-        } catch (e) { throw new Error(authErrorText(e)); }
+        } catch (e) {
+          throw new Error(authErrorText(e));
+        }
       }
-      localStorage.setItem(DKEY, JSON.stringify({ uid: 'demo-' + em.toLowerCase(), name: nm, email: em, photo: '' }));
+      localStorage.setItem(
+        DKEY,
+        JSON.stringify({ uid: 'demo-' + em.toLowerCase(), name: nm, email: em, photo: '' })
+      );
       window.dispatchEvent(new Event('auth:change'));
     },
     async resetPassword(email) {
@@ -407,8 +458,9 @@ const Store = (() => {
       if (MODE === 'firebase') {
         try {
           await fb.auth.sendPasswordResetEmail(em);
-          return;
-        } catch (e) { throw new Error(authErrorText(e)); }
+        } catch (e) {
+          throw new Error(authErrorText(e));
+        }
       }
     },
     async signIn() {
@@ -423,8 +475,12 @@ const Store = (() => {
             window.dispatchEvent(new Event('auth:change'));
           }
         } catch (e) {
-          if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return fb.auth.signInWithRedirect(provider);
-          if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') throw new Error('Sign-in was cancelled.');
+          if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
+            return fb.auth.signInWithRedirect(provider);
+          }
+          if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') {
+            throw new Error('Sign-in was cancelled.');
+          }
           console.error(e);
           throw new Error('Google sign-in failed. Please try again.');
         }
@@ -433,7 +489,10 @@ const Store = (() => {
       const email = prompt('DEMO SIGN-IN (real Google sign-in works after Firebase setup).\nEnter an email address:');
       if (!email || !/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error('Sign-in was cancelled.');
       const name = prompt('Your name:') || email.split('@')[0];
-      localStorage.setItem(DKEY, JSON.stringify({ uid: 'demo-' + email.trim().toLowerCase(), name: name.trim(), email: email.trim(), photo: '' }));
+      localStorage.setItem(
+        DKEY,
+        JSON.stringify({ uid: 'demo-' + email.trim().toLowerCase(), name: name.trim(), email: email.trim(), photo: '' })
+      );
       window.dispatchEvent(new Event('auth:change'));
     },
     async signOut() {
@@ -558,7 +617,7 @@ const Store = (() => {
       order.id = newOrderId();
       order.mobileHash = mobileHash;
       lines.forEach((l) => {
-        const p = cache.products.find((x) => x.id === l.id);
+        const p = cache.products.find((x) => String(x.id) === String(l.id));
         if (p) p.stock = Math.max(0, numOr(p.stock, 0) - numOr(l.qty, 0));
       });
       ldb.orders.unshift(order);
@@ -623,8 +682,17 @@ const Store = (() => {
         nextTimeline.push(tr.scanNote);
       }
       const updated = { ...doc, status: tr.status, timeline: nextTimeline, courier: doc.courier || 'Blue Dart' };
-      if (MODE === 'firebase' && fb && fb.db && (tr.status !== doc.status || nextTimeline.length !== (doc.timeline || []).length)) {
-        fb.db.collection('tracking').doc(doc.id).update(clean({ status: updated.status, timeline: updated.timeline })).catch(() => {});
+      if (
+        MODE === 'firebase' &&
+        fb &&
+        fb.db &&
+        (tr.status !== doc.status || nextTimeline.length !== (doc.timeline || []).length)
+      ) {
+        fb.db
+          .collection('tracking')
+          .doc(doc.id)
+          .update(clean({ status: updated.status, timeline: updated.timeline }))
+          .catch(() => {});
       }
       return updated;
     } catch (_) {
@@ -734,7 +802,7 @@ const Store = (() => {
     async saveProduct(rawProd) {
       await init();
       const p = clone(rawProd || {});
-      p.id = p.id || 'LM-' + Date.now().toString(36).toUpperCase();
+      p.id = String(p.id || 'LM-' + Date.now().toString(36).toUpperCase());
       p.price = numOr(p.price, 0);
       p.mrp = numOr(p.mrp, p.price);
       p.gst = numOr(p.gst, 0);
@@ -744,28 +812,33 @@ const Store = (() => {
       p.images = (Array.isArray(p.images) ? p.images : []).filter(Boolean).slice(0, 4);
       p.createdAt ||= new Date().toISOString();
       if (MODE === 'local') {
-        const i = ldb.products.findIndex((x) => x.id === p.id);
+        const i = ldb.products.findIndex((x) => String(x.id) === String(p.id));
         if (i > -1) ldb.products[i] = p;
         else ldb.products.unshift(p);
-        cache.products = ldb.products;
+        cache.products = ldb.products.filter(isLiveDoc);
         localSave();
       } else {
         await fb.db.collection('products').doc(p.id).set(clean(p));
-        const i = cache.products.findIndex((x) => x.id === p.id);
-        if (i > -1) cache.products[i] = p;
-        else cache.products.unshift(p);
+        const i = cache.products.findIndex((x) => String(x.id) === String(p.id));
+        if (isLiveDoc(p)) {
+          if (i > -1) cache.products[i] = p;
+          else cache.products.unshift(p);
+        } else if (i > -1) {
+          cache.products.splice(i, 1);
+        }
       }
       return p;
     },
     async deleteProduct(id) {
       await init();
+      const targetId = String(id);
       if (MODE === 'local') {
-        ldb.products = ldb.products.filter((p) => p.id !== id);
-        cache.products = ldb.products;
+        ldb.products = ldb.products.filter((p) => String(p.id) !== targetId);
+        cache.products = ldb.products.filter(isLiveDoc);
         localSave();
       } else {
-        await fb.db.collection('products').doc(id).delete();
-        cache.products = cache.products.filter((p) => p.id !== id);
+        await fb.db.collection('products').doc(targetId).delete();
+        cache.products = cache.products.filter((p) => String(p.id) !== targetId);
       }
     },
     async saveSettings(s) {
@@ -799,8 +872,12 @@ const Store = (() => {
       if (extraNote && !o.timeline.includes(extraNote)) {
         o.timeline.push(extraNote);
       }
+      const prevStatus = o.status;
       Object.assign(o, pPatch);
-      const restock = (o.status === 'Cancelled' || o.status === 'Returned') && o.stockDeducted && !o.restocked;
+      const becameReturnOrCancel =
+        (o.status === 'Cancelled' || o.status === 'Returned') &&
+        (prevStatus !== o.status || !o.restocked);
+      const restock = becameReturnOrCancel && o.stockDeducted && !o.restocked;
       if (restock) o.restocked = true;
 
       if (MODE === 'local') {
@@ -809,7 +886,7 @@ const Store = (() => {
         else ldb.orders.unshift(o);
         if (restock) {
           (o.items || []).forEach((it) => {
-            const p = ldb.products.find((x) => x.id === it.id);
+            const p = ldb.products.find((x) => String(x.id) === String(it.id));
             if (p) p.stock = numOr(p.stock, 0) + numOr(it.qty, 0);
           });
         }
@@ -817,17 +894,24 @@ const Store = (() => {
       } else {
         const b = fb.db.batch();
         b.set(fb.db.collection('orders').doc(o.id), clean(o));
-        b.update(fb.db.collection('tracking').doc(o.id), clean({
-          status: o.status,
-          timeline: o.timeline,
-          courier: o.courier,
-          awb: o.awb
-        }));
+        b.set(
+          fb.db.collection('tracking').doc(o.id),
+          clean({
+            status: o.status,
+            timeline: o.timeline,
+            courier: o.courier,
+            awb: o.awb
+          }),
+          { merge: true }
+        );
         if (restock) {
           (o.items || []).forEach((it) => {
-            b.update(fb.db.collection('products').doc(it.id), {
-              stock: window.firebase.firestore.FieldValue.increment(numOr(it.qty, 0))
-            });
+            const pRef = fb.db.collection('products').doc(String(it.id));
+            b.set(
+              pRef,
+              { stock: window.firebase.firestore.FieldValue.increment(numOr(it.qty, 0)) },
+              { merge: true }
+            );
           });
         }
         await b.commit();
@@ -841,22 +925,24 @@ const Store = (() => {
       return s.docs.map((d) => ({ ...d.data(), id: d.id }));
     },
     async setMessageRead(id, read) {
+      await init();
       if (MODE === 'local') {
-        const m = ldb.messages.find((x) => x.id === id);
+        const m = ldb.messages.find((x) => String(x.id) === String(id));
         if (m) {
           m.read = read;
           localSave();
         }
       } else {
-        await fb.db.collection('messages').doc(id).update({ read });
+        await fb.db.collection('messages').doc(String(id)).update({ read });
       }
     },
     async deleteMessage(id) {
+      await init();
       if (MODE === 'local') {
-        ldb.messages = ldb.messages.filter((x) => x.id !== id);
+        ldb.messages = ldb.messages.filter((x) => String(x.id) !== String(id));
         localSave();
       } else {
-        await fb.db.collection('messages').doc(id).delete();
+        await fb.db.collection('messages').doc(String(id)).delete();
       }
     },
     exportData: () => JSON.stringify(ldb || localLoad(), null, 1),
@@ -869,7 +955,7 @@ const Store = (() => {
         messages: o.messages || [],
         settings: o.settings || {}
       };
-      cache.products = ldb.products;
+      cache.products = ldb.products.filter(isLiveDoc);
       cache.settings = { ...clone(BASE_SETTINGS), ...ldb.settings };
       localSave();
       location.reload();
@@ -881,6 +967,8 @@ const Store = (() => {
       location.reload();
     }
   };
+
+  if (typeof window !== 'undefined') window.Store = Store;
 
   return {
     mode: MODE,
