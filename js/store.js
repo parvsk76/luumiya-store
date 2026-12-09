@@ -968,9 +968,7 @@ const Store = (() => {
     }
   };
 
-  if (typeof window !== 'undefined') window.Store = Store;
-
-  return {
+ const storeApi = {
     mode: MODE,
     init,
     products,
@@ -987,4 +985,10 @@ const Store = (() => {
     Admin,
     sha256
   };
+
+  if (typeof window !== 'undefined') {
+    window.Store = storeApi;
+  }
+
+  return storeApi;
 })();
