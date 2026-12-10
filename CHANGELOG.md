@@ -30,3 +30,11 @@
 - Product pages are rendered in JS from Firestore. For full SEO, pre-render or generate product sitemap entries from Firestore.
 - ads.txt: add the publisher line after AdSense approval.
 - Google Fonts is still an external request; self-hosting would remove it.
+
+## Full SEO / indexing audit fixes
+- pages/contact.html was truncated (no main content, no form, no footer, no scripts). Rebuilt with H1, contact form (#contactForm, honeypot, order-id field), footer and scripts (config, seed, store, ui, shop).
+- Titles over 60 characters shortened (index, refund policy, terms, skincare guide, sneaker guide).
+- Meta descriptions over 160 characters shortened on 15 pages; no duplicate titles or descriptions remain.
+- product.html shell: short static description; per-product title and canonical set by JS.
+- shop.js: product not-found page now sends noindex (prevents soft 404 indexing).
+- Verified: every canonical matches its URL, og:url matches canonical, sitemap has no noindex pages, redirect targets exist, no broken internal links, JSON-LD parses.

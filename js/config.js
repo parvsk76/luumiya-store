@@ -14,12 +14,7 @@ if (!window.CONFIG) {
     SELLER_GSTIN: '',                          // e.g. '06ABCDE1234F1Z5' — Haryana GST registration ke baad bharein
     SELLER_PHONE: '',                          // e.g. '+91 98XXXXXXXX' (AdSense/E-commerce Rules ke liye recommended)
     SUPPORT_EMAIL: 'vaniparveenhindi@gmail.com',
-    ADMIN_EMAIL: 'vaniparveenhindi@gmail.com',
-    ADMIN_EMAILS: [
-      'vaniparveenhindi@gmail.com',
-      'vijayhansi850@gmail.com'
-    ],
-   
+    ADMIN_EMAIL: 'vaniparveenhindi@gmail.com', // Sirf yehi email admin panel khol sakti hai (firestore.rules me bhi same likhein)
     GRIEVANCE_OFFICER: 'Parveen Kumar',        // Consumer Protection (E-Commerce) Rules, 2020
     GRIEVANCE_EMAIL: 'vaniparveenhindi@gmail.com',
 

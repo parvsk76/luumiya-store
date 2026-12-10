@@ -219,7 +219,9 @@
       const renderProduct = () => {
         const p = Store.product(qs.get('id') || '');
         const box = $('#pdp');
-        if (!p) { box.innerHTML = '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="/shop">Continue shopping</a></div>'; UI.setMeta('Product not found | LUUMIYA'); return; }
+        if (!p) { box.innerHTML = '<div class="empty" style="margin:48px 0"><h2>This product is not available</h2><p class="muted">It may have been removed or sold out for good.</p><a class="btn" href="/shop">Continue shopping</a></div>'; UI.setMeta('Product not found | LUUMIYA');
+          let rb = document.querySelector('meta[name="robots"]'); if (!rb) { rb = document.createElement('meta'); rb.name = 'robots'; document.head.appendChild(rb); } rb.content = 'noindex, follow';
+          return; }
         const sizes = p.sizes || [], colors = p.colors || [], imgs = (p.images || []).filter(Boolean);
         const left = p.stock;
         const stockBadge = left < 1 ? '<span class="badge bad">Sold out</span>' : left <= 5 ? `<span class="badge warn">Only ${left} left</span>` : '<span class="badge ok">In stock</span>';
