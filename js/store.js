@@ -117,9 +117,6 @@ const Store = (() => {
         try {
           db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
         } catch (_) {}
-        try {
-          db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-        } catch (_) {}
         if (!fb) fb = { db, auth: null, user: null, _listenerAttached: false };
         else fb.db = db;
       })().catch((e) => {

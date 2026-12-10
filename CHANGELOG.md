@@ -38,3 +38,4 @@
 - product.html shell: short static description; per-product title and canonical set by JS.
 - shop.js: product not-found page now sends noindex (prevents soft 404 indexing).
 - Verified: every canonical matches its URL, og:url matches canonical, sitemap has no noindex pages, redirect targets exist, no broken internal links, JSON-LD parses.
+- store.js: removed deprecated enablePersistence() call (Firestore warning). Checkout/account still work; products load over HTTPS.
