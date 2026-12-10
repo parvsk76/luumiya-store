@@ -15,6 +15,10 @@ if (!window.CONFIG) {
     SELLER_PHONE: '',                          // e.g. '+91 98XXXXXXXX' (AdSense/E-commerce Rules ke liye recommended)
     SUPPORT_EMAIL: 'vaniparveenhindi@gmail.com',
     ADMIN_EMAIL: 'vaniparveenhindi@gmail.com', // Sirf yehi email admin panel khol sakti hai (firestore.rules me bhi same likhein)
+    ADMIN_EMAILS: [
+      'vaniparveenhindi@gmail.com',
+      'vijayhansi850@gmail.com'
+    ],
     GRIEVANCE_OFFICER: 'Parveen Kumar',        // Consumer Protection (E-Commerce) Rules, 2020
     GRIEVANCE_EMAIL: 'vaniparveenhindi@gmail.com',
 
